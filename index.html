@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>OptiTry — Essayage virtuel</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="gl-canvas"></canvas>
+      </div>
+
+      <div id="catalog-panel"></div>
+
+      <div id="status-banner"></div>
+
+      <div id="controls-panel">
+        <div id="color-swatches"></div>
+        <div id="actions-row">
+          <select id="size-select">
+            <option value="standard">Standard</option>
+            <option value="large">Large</option>
+          </select>
+          <button id="lens-toggle-btn">Verres clairs</button>
+          <button id="capture-btn" title="Capturer" aria-label="Capturer une photo">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
+          </button>
+          <button id="share-btn">Partager</button>
+        </div>
+      </div>
+
+      <div id="calibration-panel">
+        <h3>Calage (debug)</h3>
+        <label>Offset X <input type="range" id="cal-offset-x" min="-0.08" max="0.08" step="0.0005" value="0" /><span id="cal-offset-x-val"></span></label>
+        <label>Offset Y <input type="range" id="cal-offset-y" min="-0.08" max="0.08" step="0.0005" value="0" /><span id="cal-offset-y-val"></span></label>
+        <label>Offset Z <input type="range" id="cal-offset-z" min="-0.08" max="0.08" step="0.0005" value="0" /><span id="cal-offset-z-val"></span></label>
+        <label>Rotation X <input type="range" id="cal-rot-x" min="-180" max="180" step="0.5" value="0" /><span id="cal-rot-x-val"></span></label>
+        <label>Rotation Y <input type="range" id="cal-rot-y" min="-180" max="180" step="0.5" value="0" /><span id="cal-rot-y-val"></span></label>
+        <label>Rotation Z <input type="range" id="cal-rot-z" min="-180" max="180" step="0.5" value="0" /><span id="cal-rot-z-val"></span></label>
+        <label>Échelle <input type="range" id="cal-scale" min="0.2" max="3" step="0.01" value="1" /><span id="cal-scale-val"></span></label>
+        <h3>Occluder tête</h3>
+        <label>Largeur <input type="range" id="occ-width" min="12" max="20" step="0.1" value="15" /><span id="occ-width-val"></span></label>
+        <label>Profondeur <input type="range" id="occ-depth" min="14" max="26" step="0.1" value="19" /><span id="occ-depth-val"></span></label>
+        <label>Avancée (face avant) <input type="range" id="occ-front-z" min="-3" max="0.5" step="0.05" value="-0.5" /><span id="occ-front-z-val"></span></label>
+        <label>Avancée côtés (tempes/joues) <input type="range" id="occ-sides" min="2" max="6" step="0.1" value="3" /><span id="occ-sides-val"></span></label>
+        <div class="cal-actions">
+          <button id="cal-reset-btn">Réinitialiser</button>
+          <button id="cal-export-btn">Exporter JSON</button>
+        </div>
+        <pre id="cal-export-output"></pre>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

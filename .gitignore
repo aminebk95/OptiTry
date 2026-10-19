@@ -1,0 +1,6 @@
+node_modules/
+dist/
+
+# Assets volumineux régénérés automatiquement (npm install / npm run fetch-model)
+public/models/wasm/
+public/models/face_landmarker.task

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "wayfarer-demo",
+    "label": "Wayfarer classique",
+    "shape": "wayfarer",
+    "offset": { "x": 0, "y": 0, "z": 0 },
+    "rotationDeg": { "x": 0, "y": 0, "z": 0 },
+    "colors": ["#1a1a1a", "#6b3f2a", "#d1495b"]
+  },
+  {
+    "id": "round-demo",
+    "label": "Ronde vintage",
+    "shape": "round",
+    "offset": { "x": 0, "y": 0, "z": 0 },
+    "rotationDeg": { "x": 0, "y": 0, "z": 0 },
+    "colors": ["#1a1a1a", "#c9a24b", "#4a6fa5"]
+  },
+  {
+    "id": "aviator-demo",
+    "label": "Aviateur",
+    "shape": "aviator",
+    "offset": { "x": 0, "y": 0, "z": 0 },
+    "rotationDeg": { "x": 0, "y": 0, "z": 0 },
+    "colors": ["#d4af37", "#c8c9cc", "#53565c", "#1c1c1c"]
+  },
+  {
+    "id": "aviator-glb",
+    "label": "Aviateur (GLB)",
+    "shape": "aviator",
+    "modelUrl": "/glasses/glb/aviator-poly-google.glb",
+    "offset": { "x": 0, "y": 0.012, "z": 0.005 },
+    "rotationDeg": { "x": 0, "y": 0, "z": 0 },
+    "glbFrontWidthMeters": 0.14,
+    "glbSizeAdjust": 0.55,
+    "colors": ["#d4af37", "#c8c9cc", "#53565c", "#1c1c1c"]
+  }
+]

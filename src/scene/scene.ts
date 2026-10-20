@@ -1,7 +1,7 @@
 // Scène Three.js superposée à la vidéo de la webcam. Le canvas est transparent
-// (alpha: true, pas de clear color) et la caméra reproduit EXACTEMENT le
-// modèle de caméra interne de MediaPipe pour que la perspective 3D colle à
-// la vidéo, y compris en rotation et près des bords.
+// (alpha: true, pas de clear color). La caméra imite le modèle de caméra
+// interne de MediaPipe pour une perspective réaliste ; le placement de la
+// monture, lui, est ancré en pixels écran et n'en dépend pas (cf. main.ts).
 import {
   AmbientLight,
   DirectionalLight,

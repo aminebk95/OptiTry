@@ -6,7 +6,10 @@
 // L'export est AUSSI enregistré dans localStorage : calage par modèle (id du
 // catalogue) et occluder (commun à tous les modèles), réappliqués
 // automatiquement au changement de monture et au rechargement de la page.
+// L'ancrage (décalage du pivot par rapport au landmark 168, en espace monture)
+// est commun à tous les modèles et enregistré à part.
 import type { Group } from "three";
+import { FORWARD_NUDGE_METERS } from "../scene/canonical-landmarks";
 import {
   DEFAULT_OCCLUSION_PARAMS,
   type OcclusionHead,
@@ -25,8 +28,20 @@ const DEFAULT_CALIBRATION: GlbCalibration = {
   scale: 1,
 };
 
+/** Décalage local (mètres, espace monture après rotation) du pivot par
+ * rapport au point 168 projeté. Par défaut : 1cm vers l'avant (le pont de la
+ * monture repose devant la peau, pas dedans). */
+export interface AnchorOffset {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export const DEFAULT_ANCHOR_OFFSET: AnchorOffset = { x: 0, y: 0, z: FORWARD_NUDGE_METERS };
+
 const CALIBRATION_KEY_PREFIX = "optitry.calibration.";
 const OCCLUDER_KEY = "optitry.occluder";
+const ANCHOR_KEY = "optitry.anchor";
 
 // localStorage peut être indisponible (navigation privée, WebView sans
 // stockage) : le calage marche alors normalement, sans persistance.
@@ -62,7 +77,8 @@ function el<T extends HTMLElement>(id: string): T {
 
 export function setupCalibrationPanel(
   target: Group,
-  occlusion: OcclusionHead
+  occlusion: OcclusionHead,
+  anchor: Group
 ): {
   panel: HTMLElement;
   /** Charge le calage enregistré pour ce modèle (ou les valeurs par défaut). */
@@ -100,6 +116,17 @@ export function setupCalibrationPanel(
     frontZ: el<HTMLSpanElement>("occ-front-z-val"),
     sideExponent: el<HTMLSpanElement>("occ-sides-val"),
   };
+  // Sliders d'ancrage en cm, convertis en mètres à l'application.
+  const anchorSliders = {
+    x: el<HTMLInputElement>("anchor-x"),
+    y: el<HTMLInputElement>("anchor-y"),
+    z: el<HTMLInputElement>("anchor-z"),
+  };
+  const anchorLabels = {
+    x: el<HTMLSpanElement>("anchor-x-val"),
+    y: el<HTMLSpanElement>("anchor-y-val"),
+    z: el<HTMLSpanElement>("anchor-z-val"),
+  };
   const exportBtn = el<HTMLButtonElement>("cal-export-btn");
   const resetBtn = el<HTMLButtonElement>("cal-reset-btn");
   const output = el<HTMLPreElement>("cal-export-output");
@@ -129,6 +156,29 @@ export function setupCalibrationPanel(
       frontZ: parseFloat(occSliders.frontZ.value) / 100,
       sideExponent: parseFloat(occSliders.sideExponent.value),
     };
+  }
+
+  function readAnchor(): AnchorOffset {
+    return {
+      x: parseFloat(anchorSliders.x.value) / 100,
+      y: parseFloat(anchorSliders.y.value) / 100,
+      z: parseFloat(anchorSliders.z.value) / 100,
+    };
+  }
+
+  function applyAnchor(): void {
+    const offset = readAnchor();
+    anchor.position.set(offset.x, offset.y, offset.z);
+    anchorLabels.x.textContent = `${(offset.x * 100).toFixed(2)} cm`;
+    anchorLabels.y.textContent = `${(offset.y * 100).toFixed(2)} cm`;
+    anchorLabels.z.textContent = `${(offset.z * 100).toFixed(2)} cm`;
+  }
+
+  function setAnchorSliders(offset: AnchorOffset): void {
+    anchorSliders.x.value = String(offset.x * 100);
+    anchorSliders.y.value = String(offset.y * 100);
+    anchorSliders.z.value = String(offset.z * 100);
+    applyAnchor();
   }
 
   function apply(): void {
@@ -187,29 +237,35 @@ export function setupCalibrationPanel(
 
   Object.values(sliders).forEach((input) => input.addEventListener("input", apply));
   Object.values(occSliders).forEach((input) => input.addEventListener("input", applyOcclusion));
+  Object.values(anchorSliders).forEach((input) => input.addEventListener("input", applyAnchor));
 
   resetBtn.addEventListener("click", () => {
     setCalibrationSliders(DEFAULT_CALIBRATION);
     setOcclusionSliders(DEFAULT_OCCLUSION_PARAMS);
+    setAnchorSliders(DEFAULT_ANCHOR_OFFSET);
     if (currentModelId) removeKey(CALIBRATION_KEY_PREFIX + currentModelId);
     removeKey(OCCLUDER_KEY);
+    removeKey(ANCHOR_KEY);
     output.textContent = "Valeurs par défaut rétablies (calage enregistré supprimé).";
   });
 
   exportBtn.addEventListener("click", () => {
     const calibration = readCalibration();
     const occluder = readOcclusion();
+    const anchorOffset = readAnchor();
     const saved =
       (currentModelId ? saveJson(CALIBRATION_KEY_PREFIX + currentModelId, calibration) : false) &&
-      saveJson(OCCLUDER_KEY, occluder);
+      saveJson(OCCLUDER_KEY, occluder) &&
+      saveJson(ANCHOR_KEY, anchorOffset);
     output.textContent =
-      JSON.stringify({ ...calibration, occluder }, null, 2) +
+      JSON.stringify({ ...calibration, occluder, anchor: anchorOffset }, null, 2) +
       (saved
         ? `\n\n✓ Enregistré (localStorage) pour « ${currentModelId} ».`
         : "\n\n⚠ localStorage indisponible : calage non enregistré.");
   });
 
   setOcclusionSliders({ ...DEFAULT_OCCLUSION_PARAMS, ...loadJson<Partial<OcclusionParams>>(OCCLUDER_KEY) });
+  setAnchorSliders({ ...DEFAULT_ANCHOR_OFFSET, ...loadJson<Partial<AnchorOffset>>(ANCHOR_KEY) });
   setCalibrationSliders(DEFAULT_CALIBRATION);
 
   return { panel, setModel };

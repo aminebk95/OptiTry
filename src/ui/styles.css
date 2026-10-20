@@ -34,6 +34,17 @@ html, body {
   object-fit: cover;
 }
 
+/* Overlay de debug 2D : HORS de #stage (non mirroré), on y dessine
+   directement en pixels écran (cf. screen-space.ts). */
+#debug-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
 #catalog-panel {
   position: absolute;
   top: 0;

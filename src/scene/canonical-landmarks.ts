@@ -69,26 +69,7 @@ export const EYE_OFFSET_Y_METERS =
 export const EYE_OFFSET_Z_METERS =
   (EYE_LEFT_CENTER_RAW.z - CANONICAL_RAW.NOSE_BRIDGE_168.z) * CANONICAL_UNIT_TO_METERS;
 
-/** Décalage vers l'avant (+Z, vers la caméra/le visiteur) appliqué au pivot de
- * la monture pour qu'elle ne s'enfonce pas dans le nez. */
+/** Décalage vers l'avant (+Z, vers la caméra/le visiteur) appliqué par défaut
+ * au pivot de la monture pour qu'elle ne s'enfonce pas dans le nez (valeur
+ * initiale du réglage "Ancrage Z", cf. ui/calibration-panel.ts). */
 export const FORWARD_NUDGE_METERS = 0.01; // 1 cm
-
-/** Position du pivot de la monture (centre du pont), en coordonnées
- * canoniques BRUTES (même unité que la matrice de transformation faciale) :
- * utilisée directement comme position d'un Group enfant de glassesRoot. */
-export const FRAME_PIVOT_RAW = CANONICAL_RAW.NOSE_BRIDGE_168.clone().add(
-  new Vector3(0, 0, FORWARD_NUDGE_METERS / CANONICAL_UNIT_TO_METERS)
-);
-
-/** Liste des landmarks affichés en mode debug (touche D), avec couleur et
- * coordonnées canoniques brutes (même espace que glassesRoot, pas de
- * conversion d'unité ici). */
-export const DEBUG_LANDMARKS: { index: number; label: string; color: number; position: Vector3 }[] = [
-  { index: 168, label: "nose_bridge", color: 0xffffff, position: CANONICAL_RAW.NOSE_BRIDGE_168 },
-  { index: 33, label: "eye_outer_L", color: 0x00ff00, position: CANONICAL_RAW.EYE_OUTER_33 },
-  { index: 133, label: "eye_inner_L", color: 0x00ff00, position: CANONICAL_RAW.EYE_INNER_133 },
-  { index: 362, label: "eye_inner_R", color: 0x00aaff, position: CANONICAL_RAW.EYE_INNER_362 },
-  { index: 263, label: "eye_outer_R", color: 0x00aaff, position: CANONICAL_RAW.EYE_OUTER_263 },
-  { index: 127, label: "temple_L", color: 0xffaa00, position: CANONICAL_RAW.TEMPLE_127 },
-  { index: 356, label: "temple_R", color: 0xffaa00, position: CANONICAL_RAW.TEMPLE_356 },
-];

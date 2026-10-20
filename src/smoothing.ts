@@ -1,7 +1,7 @@
 // Filtre "One Euro" (Casiez et al.) : lisse un signal bruité en adaptant la
 // coupure du filtre passe-bas selon la vitesse du signal, pour éviter le
 // tremblement de la monture tout en restant réactif aux mouvements rapides.
-import { Quaternion, Vector3 } from "three";
+import { Quaternion, Vector2 } from "three";
 
 class LowPassFilter {
   private initialized = false;
@@ -54,42 +54,51 @@ class OneEuroFilter {
   }
 }
 
-/** Lisse une pose complète (position + rotation) extraite de la matrice de
- * transformation faciale MediaPipe. Position : un OneEuroFilter par axe.
- * Rotation : slerp vers la nouvelle orientation (plus simple et stable). */
-export class PoseSmoother {
-  // minCutoff/beta relevés par rapport aux valeurs par défaut du filtre
-  // (1.0/0.3) : la version précédente accumulait trop de retard pendant les
-  // rotations de tête rapides (le verre "éloigné" ne suivait pas assez vite
-  // pour rester plaqué au visage). beta plus élevé = plus réactif aux
-  // mouvements rapides, au prix d'un peu plus de micro-tremblement statique.
-  private fx = new OneEuroFilter(1.4, 0.7);
-  private fy = new OneEuroFilter(1.4, 0.7);
-  private fz = new OneEuroFilter(1.4, 0.7);
-  private currentQuat = new Quaternion();
-  private hasQuat = false;
+/** Lisse la pose "ancrée écran" de la monture (cf. main.ts) : position du
+ * landmark 168 (coordonnées normalisées, donc indépendantes de la taille de
+ * la fenêtre), largeur du visage (pixels vidéo source) et rotation. Tout
+ * passe par des filtres One Euro (le quaternion composante par composante,
+ * puis renormalisé). */
+export class ScreenPoseSmoother {
+  private fx!: OneEuroFilter;
+  private fy!: OneEuroFilter;
+  private fScale!: OneEuroFilter;
+  private fq!: OneEuroFilter[];
+  private lastQuat: Quaternion | null = null;
 
-  constructor(private rotationSlerpFactor = 0.65) {}
-
-  smoothPosition(position: Vector3, timestampMs: number): Vector3 {
-    return new Vector3(
-      this.fx.filter(position.x, timestampMs),
-      this.fy.filter(position.y, timestampMs),
-      this.fz.filter(position.z, timestampMs)
-    );
+  constructor() {
+    this.reset();
   }
 
-  smoothRotation(targetQuat: Quaternion): Quaternion {
-    if (!this.hasQuat) {
-      this.currentQuat.copy(targetQuat);
-      this.hasQuat = true;
-    } else {
-      this.currentQuat.slerp(targetQuat, this.rotationSlerpFactor);
-    }
-    return this.currentQuat.clone();
+  /** Position normalisée MediaPipe (x,y ∈ [0,1]) : une vitesse de ~0.5/s
+   * correspond déjà à un mouvement de tête rapide, d'où un beta élevé. */
+  smoothPoint(x: number, y: number, timestampMs: number, out = new Vector2()): Vector2 {
+    return out.set(this.fx.filter(x, timestampMs), this.fy.filter(y, timestampMs));
+  }
+
+  smoothScale(value: number, timestampMs: number): number {
+    return this.fScale.filter(value, timestampMs);
+  }
+
+  smoothRotation(target: Quaternion, timestampMs: number, out = new Quaternion()): Quaternion {
+    // q et -q sont la même rotation : on garde l'hémisphère du quaternion
+    // précédent, sinon le filtre interpolerait à travers une rotation de 360°.
+    const sign = this.lastQuat && this.lastQuat.dot(target) < 0 ? -1 : 1;
+    out.set(
+      this.fq[0].filter(sign * target.x, timestampMs),
+      this.fq[1].filter(sign * target.y, timestampMs),
+      this.fq[2].filter(sign * target.z, timestampMs),
+      this.fq[3].filter(sign * target.w, timestampMs)
+    ).normalize();
+    (this.lastQuat ??= new Quaternion()).copy(out);
+    return out;
   }
 
   reset(): void {
-    this.hasQuat = false;
+    this.fx = new OneEuroFilter(1.4, 20);
+    this.fy = new OneEuroFilter(1.4, 20);
+    this.fScale = new OneEuroFilter(1.0, 0.05);
+    this.fq = [0, 1, 2, 3].map(() => new OneEuroFilter(1.5, 1.0));
+    this.lastQuat = null;
   }
 }

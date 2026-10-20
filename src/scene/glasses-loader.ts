@@ -123,6 +123,8 @@ async function tryLoadGlb(url: string): Promise<Group | null> {
  */
 function normalizeGlb(rawScene: Group, sizeAdjust: number): { wrapper: Group; frontWidthMeters: number } {
   rawScene.updateMatrixWorld(true);
+  const fromMeta = normalizeFromMeta(rawScene, sizeAdjust);
+  if (fromMeta) return fromMeta;
   const box = new Box3().setFromObject(rawScene, true);
   const slabMinZ = box.max.z - FRONT_SLAB_RATIO * (box.max.z - box.min.z);
 
@@ -161,6 +163,44 @@ function normalizeGlb(rawScene: Group, sizeAdjust: number): { wrapper: Group; fr
   );
   rawScene.scale.setScalar(scale);
 
+  const wrapper = new Group();
+  wrapper.add(rawScene);
+  return { wrapper, frontWidthMeters: FACE_WIDTH_METERS };
+}
+
+/** Métadonnées écrites par la page « Ajouter une monture » (glTF `extras`,
+ * relues dans `userData`, cf. add-frame/frame-model.ts). */
+interface OptiTryMeta {
+  frontWidth: number;
+  lensCenterY: number;
+}
+
+/**
+ * Montures générées depuis une photo : le pivot du nœud est déjà le centre
+ * du pont sur le plan le plus avant, et la largeur de face / hauteur des
+ * verres sont connues exactement -> pas d'heuristique (la face cintrée et
+ * les branches longues fausseraient la mesure par « tranche avant »).
+ */
+function normalizeFromMeta(rawScene: Group, sizeAdjust: number): { wrapper: Group; frontWidthMeters: number } | null {
+  let node: Object3D | null = null;
+  rawScene.traverse((obj) => {
+    if (!node && obj.userData?.optitry) node = obj;
+  });
+  if (!node) return null;
+  const metaNode: Object3D = node;
+  const meta = metaNode.userData.optitry as OptiTryMeta;
+  const pivot = metaNode.localToWorld(new Vector3(0, 0, 0));
+  const nodeScale = metaNode.getWorldScale(new Vector3()).x;
+  const scale = (FACE_WIDTH_METERS / (meta.frontWidth * nodeScale)) * sizeAdjust;
+  const lensCenterY = pivot.y + meta.lensCenterY * nodeScale;
+
+  console.info(
+    `[glasses-loader] monture photo : face avant=${(meta.frontWidth * 1000).toFixed(1)} mm, ` +
+      `verres à ${(meta.lensCenterY * 1000).toFixed(1)} mm du pont, échelle=×${scale.toFixed(3)}.`
+  );
+
+  rawScene.position.set(-pivot.x * scale, -lensCenterY * scale + EYE_OFFSET_Y_METERS, -pivot.z * scale);
+  rawScene.scale.setScalar(scale);
   const wrapper = new Group();
   wrapper.add(rawScene);
   return { wrapper, frontWidthMeters: FACE_WIDTH_METERS };

@@ -5,6 +5,7 @@
 import { Group, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { CameraError, startFrontCamera } from "./camera";
 import { captureComposite, downloadDataUrl, shareDataUrl } from "./capture";
+import { listCustomFrames, toGlassesConfig } from "./custom-frames";
 import { detectFace, initFaceLandmarker } from "./face-tracking";
 import { FACE_WIDTH_METERS } from "./scene/canonical-landmarks";
 import { createDebugOverlay, type DebugMarker } from "./scene/debug-overlay";
@@ -74,6 +75,18 @@ async function main(): Promise<void> {
     showStatus("Erreur de chargement du catalogue");
     console.error(err);
     return;
+  }
+
+  // Montures créées via la page « Ajouter une monture » (IndexedDB local).
+  // ?frame=<id> : celle à essayer en premier (bouton « Essayer maintenant »).
+  try {
+    const customConfigs = (await listCustomFrames()).map(toGlassesConfig);
+    const wanted = new URLSearchParams(location.search).get("frame");
+    const first = customConfigs.findIndex((c) => c.id === wanted);
+    if (first >= 0) catalog.unshift(...customConfigs.splice(first, 1));
+    catalog.push(...customConfigs);
+  } catch (err) {
+    console.warn("[custom-frames] lecture IndexedDB impossible", err);
   }
 
   try {

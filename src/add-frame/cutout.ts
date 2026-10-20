@@ -1,0 +1,722 @@
+// Détourage d'une photo de monture posée sur fond blanc, avec OpenCV.js
+// (aucune API payante). Deux temps :
+//  1. analyzePhoto : modèle d'éclairage du fond (surface quadratique ajustée
+//     par moindres carrés robustes, pour absorber le dégradé de lumière) puis
+//     carte « d'écart au fond » diff ∈ [0,1] par pixel. Calculé une seule fois.
+//  2. cutoutFrame : seuil (auto ou slider) -> masque -> suppression des ombres
+//     -> morphologie -> détection des verres -> alpha final + recadrage.
+//     Relancé à chaque mouvement du slider (rapide).
+//
+// Aucune dépendance runtime (ni DOM, ni three) : testable sous Node avec le
+// même build OpenCV.js.
+
+/** Module OpenCV.js (typage volontairement lâche : l'API est vaste). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type CV = any;
+
+export type FrameType = "acetate" | "metal";
+
+export interface RgbaImage {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+export interface PhotoAnalysis {
+  width: number;
+  height: number;
+  /** Image traitée (éventuellement réduite), RGBA. */
+  rgba: Uint8ClampedArray;
+  /** Version légèrement floutée (RGB), pour les décisions par couleur. */
+  smooth: Uint8Array;
+  /** Couleur du fond estimée en chaque pixel (RGB float). */
+  background: Float32Array;
+  /** Écart au fond : max sur les canaux de (1 - pixel/fond), 0 = fond. */
+  diff: Float32Array;
+  /** 1 si le pixel a la même chromie que le fond (assombri sans changer de
+   * teinte) : candidat ombre. */
+  neutral: Uint8Array;
+  autoThreshold: number;
+  /** Facteur de réduction appliqué à la photo d'origine (traitée / origine). */
+  scale: number;
+}
+
+export interface CutoutOptions {
+  frameType: FrameType;
+  /** Seuil sur diff (0..1). Absent = seuil automatique. */
+  threshold?: number;
+  suppressShadows?: boolean;
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface LensRegion {
+  /** Boîte englobante, en pixels de l'image recadrée. */
+  box: Box;
+  centerY: number;
+  tinted: boolean;
+  /** Opacité appliquée au verre (0 = verre clair). */
+  alpha: number;
+  /** true si le verre a été délimité par la couleur ; false = estimation
+   * géométrique (verre de même couleur que la monture). */
+  colorBounded: boolean;
+}
+
+export interface CutoutResult {
+  /** Image détourée recadrée (RGBA, alpha = transparence finale). */
+  image: RgbaImage;
+  threshold: number;
+  autoThreshold: number;
+  /** Position du recadrage dans l'image traitée. */
+  crop: Box;
+  /** Boîte englobante de la monture dans l'image recadrée. */
+  frameBox: Box;
+  lenses: LensRegion[];
+  /** Hauteur (Y image recadrée) du centre du pont. */
+  bridgeY: number;
+  /** Hauteur des charnières (extrémités hautes de la face avant). */
+  hingeY: number;
+  /** Couleur dominante de la monture (k-means sur les pixels opaques). */
+  dominantColor: [number, number, number];
+}
+
+const MAX_PROCESS_SIZE = 1600;
+
+// ---------------------------------------------------------------------------
+// 1. Analyse (une fois par photo)
+// ---------------------------------------------------------------------------
+
+export function analyzePhoto(cv: CV, image: RgbaImage): PhotoAnalysis {
+  const src = cv.matFromImageData(image);
+  const scale = Math.min(1, MAX_PROCESS_SIZE / Math.max(image.width, image.height));
+  if (scale < 1) {
+    cv.resize(src, src, new cv.Size(Math.round(image.width * scale), Math.round(image.height * scale)), 0, 0, cv.INTER_AREA);
+  }
+  const width = src.cols;
+  const height = src.rows;
+  const rgba = new Uint8ClampedArray(src.data);
+
+  const rgb = new cv.Mat();
+  cv.cvtColor(src, rgb, cv.COLOR_RGBA2RGB);
+  cv.GaussianBlur(rgb, rgb, new cv.Size(5, 5), 0);
+  const smooth = new Uint8Array(rgb.data);
+  src.delete();
+  rgb.delete();
+
+  const n = width * height;
+  const background = fitBackground(smooth, width, height);
+  const diff = new Float32Array(n);
+  const neutral = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    let minR = Infinity;
+    let maxR = -Infinity;
+    for (let c = 0; c < 3; c++) {
+      const r = smooth[i * 3 + c] / Math.max(background[i * 3 + c], 1);
+      if (r < minR) minR = r;
+      if (r > maxR) maxR = r;
+    }
+    diff[i] = Math.min(1, Math.max(0, 1 - minR));
+    neutral[i] = maxR - minR < 0.06 ? 1 : 0;
+  }
+
+  return { width, height, rgba, smooth, background, diff, neutral, autoThreshold: autoThreshold(diff), scale };
+}
+
+/**
+ * Fond = surface quadratique par canal (absorbe un éclairage non uniforme),
+ * ajustée sur une grille d'échantillons. Itérations « robustes » : on exclut
+ * à chaque passe les échantillons nettement plus sombres que la surface
+ * (la monture, les ombres) avant de réajuster.
+ */
+function fitBackground(rgb: Uint8Array, width: number, height: number): Float32Array {
+  const step = Math.max(4, Math.round(Math.max(width, height) / 200));
+  const us: number[] = [];
+  const vs: number[] = [];
+  const cols: number[][] = [[], [], []];
+  const lum: number[] = [];
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const i = (y * width + x) * 3;
+      us.push((2 * x) / width - 1);
+      vs.push((2 * y) / height - 1);
+      for (let c = 0; c < 3; c++) cols[c].push(rgb[i + c]);
+      lum.push((rgb[i] + rgb[i + 1] + rgb[i + 2]) / 3);
+    }
+  }
+  const m = us.length;
+  const sortedLum = [...lum].sort((a, b) => a - b);
+  let inlier = lum.map((l) => l >= sortedLum[Math.floor(m * 0.5)] * 0.9);
+
+  let coeffs: number[][] = [];
+  for (let iter = 0; iter < 4; iter++) {
+    coeffs = [0, 1, 2].map((c) => fitQuadratic(us, vs, cols[c], inlier));
+    // Résidu en luminance : positif = pixel plus sombre que le fond modélisé.
+    const residuals = lum.map((l, k) => evalQuadLum(coeffs, us[k], vs[k]) - l);
+    const inRes = residuals.filter((_, k) => inlier[k]).map(Math.abs).sort((a, b) => a - b);
+    const sigma = Math.max(1.5, 1.4826 * (inRes[Math.floor(inRes.length / 2)] ?? 2));
+    inlier = residuals.map((r) => r < Math.max(6, 3 * sigma));
+  }
+
+  const out = new Float32Array(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    const v = (2 * y) / height - 1;
+    for (let x = 0; x < width; x++) {
+      const u = (2 * x) / width - 1;
+      const i = (y * width + x) * 3;
+      for (let c = 0; c < 3; c++) out[i + c] = Math.min(255, Math.max(1, evalQuad(coeffs[c], u, v)));
+    }
+  }
+  return out;
+}
+
+function quadTerms(u: number, v: number): number[] {
+  return [1, u, v, u * u, u * v, v * v];
+}
+
+function evalQuad(k: number[], u: number, v: number): number {
+  const t = quadTerms(u, v);
+  return t.reduce((s, ti, j) => s + ti * k[j], 0);
+}
+
+function evalQuadLum(k: number[][], u: number, v: number): number {
+  return (evalQuad(k[0], u, v) + evalQuad(k[1], u, v) + evalQuad(k[2], u, v)) / 3;
+}
+
+/** Moindres carrés (équations normales 6×6, pivot de Gauss). */
+function fitQuadratic(us: number[], vs: number[], values: number[], use: boolean[]): number[] {
+  const A = Array.from({ length: 6 }, () => new Array(7).fill(0));
+  for (let k = 0; k < us.length; k++) {
+    if (!use[k]) continue;
+    const t = quadTerms(us[k], vs[k]);
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) A[r][c] += t[r] * t[c];
+      A[r][6] += t[r] * values[k];
+    }
+  }
+  for (let r = 0; r < 6; r++) A[r][r] += 1e-6; // régularisation (cas dégénérés)
+  for (let col = 0; col < 6; col++) {
+    let piv = col;
+    for (let r = col + 1; r < 6; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    [A[col], A[piv]] = [A[piv], A[col]];
+    for (let r = 0; r < 6; r++) {
+      if (r === col) continue;
+      const f = A[r][col] / A[col][col];
+      for (let c = col; c < 7; c++) A[r][c] -= f * A[col][c];
+    }
+  }
+  return A.map((row, r) => row[6] / row[r]);
+}
+
+/** Seuil automatique : au-dessus du bruit du fond, et à mi-chemin vers le
+ * seuil d'Otsu (qui, seul, couperait les bords anti-aliasés et les montures
+ * claires). Borné pour rester raisonnable sur des photos atypiques. */
+function autoThreshold(diff: Float32Array): number {
+  const hist = new Float64Array(256);
+  for (let i = 0; i < diff.length; i++) hist[Math.round(diff[i] * 255)]++;
+  const total = diff.length;
+
+  // Bruit : médiane + 6 MAD de la population « fond » (diff < 0.1).
+  let bgCount = 0;
+  for (let b = 0; b < 26; b++) bgCount += hist[b];
+  const median = histQuantile(hist, 0, 26, bgCount * 0.5);
+  const mad = histQuantile(hist, 0, 26, bgCount * 0.84) - median;
+  const noise = (median + 6 * Math.max(mad, 1)) / 255;
+
+  // Otsu.
+  let sum = 0;
+  for (let b = 0; b < 256; b++) sum += b * hist[b];
+  let sumB = 0;
+  let wB = 0;
+  let best = 0;
+  let otsu = 0;
+  for (let b = 0; b < 256; b++) {
+    wB += hist[b];
+    if (wB === 0) continue;
+    const wF = total - wB;
+    if (wF === 0) break;
+    sumB += b * hist[b];
+    const between = wB * wF * (sumB / wB - (sum - sumB) / wF) ** 2;
+    if (between > best) {
+      best = between;
+      otsu = b;
+    }
+  }
+  return Math.min(0.35, Math.max(0.06, noise, (0.5 * otsu) / 255));
+}
+
+function histQuantile(hist: Float64Array, from: number, to: number, target: number): number {
+  let acc = 0;
+  for (let b = from; b < to; b++) {
+    acc += hist[b];
+    if (acc >= target) return b;
+  }
+  return to;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Détourage (à chaque réglage)
+// ---------------------------------------------------------------------------
+
+export function cutoutFrame(cv: CV, a: PhotoAnalysis, opts: CutoutOptions): CutoutResult {
+  const { width: w, height: h, diff } = a;
+  const n = w * h;
+  const t = opts.threshold ?? a.autoThreshold;
+  const metal = opts.frameType === "metal";
+
+  let mask: Uint8Array = new Uint8Array(n);
+  for (let i = 0; i < n; i++) mask[i] = diff[i] >= t ? 255 : 0;
+  const rough = boundingBox(mask, w, h);
+  if (!rough) throw new Error("Aucune monture détectée : vérifier le fond blanc ou baisser le seuil.");
+
+  // Fermeture d'abord (comble les micro-coupures des cercles métal fins),
+  // pour que la suppression des ombres qui suit ait le dernier mot.
+  const closeSize = Math.max(3, Math.round(0.004 * rough.w)) | 1;
+  mask = morph(cv, mask, w, h, cv.MORPH_CLOSE, closeSize);
+
+  // Ombres : grisées SANS changement de teinte, pas trop foncées, et au-delà
+  // de la bordure anti-aliasée (~1-2 px) des pixels francs de la monture.
+  if (opts.suppressShadows !== false) {
+    const strongT = Math.max(2 * t, metal ? 0.35 : 0.45);
+    const notStrong = new Uint8Array(n);
+    for (let i = 0; i < n; i++) notStrong[i] = diff[i] >= strongT ? 0 : 255;
+    const distToStrong = distanceTransform(cv, notStrong, w, h);
+    for (let i = 0; i < n; i++) {
+      if (mask[i] && a.neutral[i] && diff[i] < strongT && distToStrong[i] > 1.5) mask[i] = 0;
+    }
+  }
+
+  // Ouverture : petits bruits, poussières, résidus d'ombre filiformes.
+  mask = morph(cv, mask, w, h, cv.MORPH_OPEN, 3);
+  mask = keepMainComponents(cv, mask, w, h);
+
+  const silhouette = fillHoles(cv, mask, w, h);
+  const frameBoxFull = boundingBox(silhouette, w, h);
+  if (!frameBoxFull) throw new Error("Aucune monture détectée après nettoyage : baisser le seuil.");
+  const frameW = frameBoxFull.w;
+
+  // --- Verres -------------------------------------------------------------
+  const distInside = distanceTransform(cv, silhouette, w, h);
+  const lensRegions = detectLenses(cv, a, silhouette, distInside, frameBoxFull, t);
+  const lensMask = new Uint8Array(n);
+  for (const lens of lensRegions) for (const i of lens.pixels) lensMask[i] = lens.id;
+
+  // Trous qui ne sont pas des verres : vrai fond (ex. espace entre double
+  // pont) s'ils sont « épais », sinon reflet sur la monture -> rebouchés.
+  const holes = new Uint8Array(n);
+  for (let i = 0; i < n; i++) holes[i] = silhouette[i] && !mask[i] && !lensMask[i] ? 255 : 0;
+  const bgHoles = keepComponentsTouching(cv, holes, morph(cv, holes, w, h, cv.MORPH_OPEN, Math.max(3, Math.round(0.011 * frameW)) | 1), w, h);
+  const frame = new Uint8Array(n);
+  for (let i = 0; i < n; i++) frame[i] = silhouette[i] && !lensMask[i] && !bgHoles[i] ? 255 : 0;
+
+  // --- Alpha ----------------------------------------------------------------
+  const inner = morph(cv, frame, w, h, cv.MORPH_ERODE, 3);
+  const outer = morph(cv, frame, w, h, cv.MORPH_DILATE, 3);
+  const alpha = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (inner[i]) alpha[i] = 1;
+    else if (outer[i]) alpha[i] = Math.min(1, Math.max(0, (diff[i] - 0.5 * t) / t));
+    const id = lensMask[i];
+    if (id && !inner[i]) {
+      const lens = lensRegions[id - 1];
+      // Plaquettes / pièces nettement plus foncées que le verre : monture.
+      const a2 = diff[i] > lens.meanDiff + 0.25 ? 1 : lens.alpha;
+      alpha[i] = Math.max(alpha[i], a2);
+    }
+  }
+
+  // --- Couleurs ----------------------------------------------------------------
+  const rgba = new Uint8ClampedArray(n * 4);
+  for (let i = 0; i < n; i++) {
+    const al = alpha[i];
+    for (let c = 0; c < 3; c++) {
+      const I = a.rgba[i * 4 + c];
+      // Bords : retire la contamination du fond blanc (dé-mélange).
+      const col = !lensMask[i] && al > 0.04 && al < 1 ? (I - (1 - al) * a.background[i * 3 + c]) / al : I;
+      rgba[i * 4 + c] = col;
+    }
+    rgba[i * 4 + 3] = Math.round(al * 255);
+  }
+  bleedColorsIntoTransparent(cv, rgba, w, h);
+
+  // --- Recadrage ---------------------------------------------------------------
+  const margin = Math.round(0.02 * frameW);
+  const crop: Box = {
+    x: Math.max(0, frameBoxFull.x - margin),
+    y: Math.max(0, frameBoxFull.y - margin),
+    w: 0,
+    h: 0,
+  };
+  crop.w = Math.min(w, frameBoxFull.x + frameBoxFull.w + margin) - crop.x;
+  crop.h = Math.min(h, frameBoxFull.y + frameBoxFull.h + margin) - crop.y;
+  const out = new Uint8ClampedArray(crop.w * crop.h * 4);
+  for (let y = 0; y < crop.h; y++) {
+    const start = ((crop.y + y) * w + crop.x) * 4;
+    out.set(rgba.subarray(start, start + crop.w * 4), y * crop.w * 4);
+  }
+
+  const frameBox: Box = { ...frameBoxFull, x: frameBoxFull.x - crop.x, y: frameBoxFull.y - crop.y };
+  const { bridgeY, hingeY } = locateBridgeAndHinges(frame, w, frameBoxFull);
+
+  return {
+    image: { data: out, width: crop.w, height: crop.h },
+    threshold: t,
+    autoThreshold: a.autoThreshold,
+    crop,
+    frameBox,
+    lenses: lensRegions.map((l) => ({
+      box: { x: l.box.x - crop.x, y: l.box.y - crop.y, w: l.box.w, h: l.box.h },
+      centerY: l.box.y + l.box.h / 2 - crop.y,
+      tinted: l.alpha > 0,
+      alpha: l.alpha,
+      colorBounded: l.colorBounded,
+    })),
+    bridgeY: bridgeY - crop.y,
+    hingeY: hingeY - crop.y,
+    dominantColor: dominantColor(a.rgba, inner),
+  };
+}
+
+interface InternalLens {
+  id: number;
+  pixels: number[];
+  box: Box;
+  meanDiff: number;
+  alpha: number;
+  colorBounded: boolean;
+}
+
+/**
+ * Verres = grandes zones « profondes » de la silhouette (loin de son contour,
+ * au-delà de l'épaisseur d'un cercle), étendues par croissance de région sur
+ * la couleur. Si la croissance fuit jusqu'au contour extérieur (verre teinté
+ * de la même couleur que la monture), on retombe sur une estimation
+ * géométrique : la zone profonde dilatée.
+ */
+function detectLenses(
+  cv: CV,
+  a: PhotoAnalysis,
+  silhouette: Uint8Array,
+  distInside: Float32Array,
+  frameBox: Box,
+  t: number
+): InternalLens[] {
+  const { width: w, height: h } = a;
+  const n = w * h;
+  const depth = 0.035 * frameBox.w; // ≈ 5 mm sur une monture de 140 mm
+  const deep = new Uint8Array(n);
+  for (let i = 0; i < n; i++) deep[i] = distInside[i] > depth ? 255 : 0;
+
+  const comps = components(cv, deep, w, h)
+    .filter((c) => c.area > 0)
+    .sort((p, q) => q.area - p.area);
+  if (!comps.length) return [];
+  const centerX = frameBox.x + frameBox.w / 2;
+  let chosen = comps.filter((c) => c.area >= 0.15 * comps[0].area).slice(0, 2);
+  if (chosen.length === 2) {
+    const side = (c: Comp) => Math.sign(c.box.x + c.box.w / 2 - centerX);
+    if (side(chosen[0]) === side(chosen[1])) chosen = [chosen[0]];
+  }
+
+  const lenses: InternalLens[] = [];
+  for (const comp of chosen) {
+    const id = lenses.length + 1;
+    // Graines : cœur de la zone profonde (une monture épaisse peut y laisser
+    // dépasser le bord intérieur de son cercle). Référence : couleur médiane.
+    let maxDist = 0;
+    for (const i of comp.pixels) maxDist = Math.max(maxDist, distInside[i]);
+    const core = comp.pixels.filter((i) => distInside[i] >= depth + 0.6 * (maxDist - depth));
+    const ref = [0, 1, 2].map((c) => median(core.map((i) => a.smooth[i * 3 + c])));
+
+    const tol = 28;
+    const similar = (k: number) =>
+      Math.abs(a.smooth[k] - ref[0]) < tol &&
+      Math.abs(a.smooth[k + 1] - ref[1]) < tol &&
+      Math.abs(a.smooth[k + 2] - ref[2]) < tol;
+    const grown = new Uint8Array(n);
+    const queue = new Int32Array(n);
+    let head = 0;
+    let tail = 0;
+    for (const i of core) {
+      if (!similar(i * 3)) continue;
+      grown[i] = 1;
+      queue[tail++] = i;
+    }
+    let touchesContour = 0;
+    while (head < tail) {
+      const i = queue[head++];
+      if (distInside[i] < 2) touchesContour++;
+      const x = i % w;
+      const nbs = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
+      for (const j of nbs) {
+        if (j < 0 || j >= n || grown[j] || !silhouette[j] || !similar(j * 3)) continue;
+        grown[j] = 1;
+        queue[tail++] = j;
+      }
+    }
+
+    let region: Uint8Array;
+    const colorBounded = tail > 0 && touchesContour <= 0.005 * tail;
+    if (colorBounded) {
+      region = new Uint8Array(n);
+      for (let i = 0; i < n; i++) region[i] = grown[i] ? 255 : 0;
+      region = fillHoles(cv, morph(cv, region, w, h, cv.MORPH_CLOSE, 5), w, h);
+    } else {
+      region = new Uint8Array(n);
+      for (const i of comp.pixels) region[i] = 255;
+      region = morph(cv, region, w, h, cv.MORPH_DILATE, Math.round(depth * 0.75) * 2 + 1);
+    }
+
+    const pixels: number[] = [];
+    let diffSum = 0;
+    for (let i = 0; i < n; i++) {
+      if (region[i] && silhouette[i]) {
+        pixels.push(i);
+        diffSum += a.diff[i];
+      }
+    }
+    if (!pixels.length) continue;
+    const meanDiff = diffSum / pixels.length;
+    // Verre clair (même blanc que le fond) : transparent. Teinté : opacité
+    // 0.6 -> 0.75 selon la densité de la teinte.
+    const tinted = meanDiff >= t;
+    const lensAlpha = tinted ? 0.6 + 0.15 * Math.min(1, (meanDiff - t) / Math.max(0.8 - t, 0.05)) : 0;
+    lenses.push({ id, pixels, box: boxOf(pixels, w), meanDiff, alpha: lensAlpha, colorBounded });
+  }
+  return lenses;
+}
+
+/** Pont : centre vertical de la monture dans une bande centrale étroite.
+ * Charnières : partie haute de la monture sur les bandes extrêmes. */
+function locateBridgeAndHinges(frame: Uint8Array, w: number, box: Box): { bridgeY: number; hingeY: number } {
+  const rowsIn = (x0: number, x1: number): number[] => {
+    const rows: number[] = [];
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = Math.max(0, Math.round(x0)); x < Math.min(w, Math.round(x1)); x++) {
+        if (frame[y * w + x]) {
+          rows.push(y);
+          break;
+        }
+      }
+    }
+    return rows;
+  };
+  const cx = box.x + box.w / 2;
+  const bridgeRows = rowsIn(cx - 0.015 * box.w, cx + 0.015 * box.w);
+  const bridgeY = bridgeRows.length
+    ? bridgeRows.reduce((s, y) => s + y, 0) / bridgeRows.length
+    : box.y + box.h * 0.35;
+
+  const strip = 0.05 * box.w;
+  const hingeRows = [...rowsIn(box.x, box.x + strip), ...rowsIn(box.x + box.w - strip, box.x + box.w)];
+  const top = hingeRows.length ? Math.min(...hingeRows) : box.y;
+  const bottom = hingeRows.length ? Math.max(...hingeRows) : box.y + box.h;
+  return { bridgeY, hingeY: top + 0.35 * (bottom - top) };
+}
+
+/** k-means (k=3) sur un échantillon des pixels opaques ; la couleur
+ * dominante est le centre du plus gros cluster (les reflets forment des
+ * clusters minoritaires). Init déterministe : résultat stable. */
+function dominantColor(rgba: Uint8ClampedArray, opaque: Uint8Array): [number, number, number] {
+  const idx: number[] = [];
+  for (let i = 0; i < opaque.length; i++) if (opaque[i]) idx.push(i);
+  if (!idx.length) return [30, 30, 30];
+  const stride = Math.max(1, Math.floor(idx.length / 4000));
+  const pts: number[][] = [];
+  for (let k = 0; k < idx.length; k += stride) {
+    const i = idx[k] * 4;
+    pts.push([rgba[i], rgba[i + 1], rgba[i + 2]]);
+  }
+  const k = Math.min(3, pts.length);
+  // Init : points aux quantiles de luminance (sombre / moyen / clair).
+  const byLum = [...pts].sort((p, q) => p[0] + p[1] + p[2] - (q[0] + q[1] + q[2]));
+  let centers = Array.from({ length: k }, (_, j) => [...byLum[Math.floor(((j + 0.5) / k) * (byLum.length - 1))]]);
+  let counts = new Array(k).fill(0);
+  for (let iter = 0; iter < 12; iter++) {
+    const sums = Array.from({ length: k }, () => [0, 0, 0]);
+    counts = new Array(k).fill(0);
+    for (const p of pts) {
+      let best = 0;
+      let bestD = Infinity;
+      centers.forEach((c, j) => {
+        const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = j;
+        }
+      });
+      counts[best]++;
+      for (let c = 0; c < 3; c++) sums[best][c] += p[c];
+    }
+    centers = centers.map((c, j) => (counts[j] ? sums[j].map((s) => s / counts[j]) : c));
+  }
+  const top = counts.indexOf(Math.max(...counts));
+  return centers[top].map(Math.round) as [number, number, number];
+}
+
+// ---------------------------------------------------------------------------
+// Helpers OpenCV / masques
+// ---------------------------------------------------------------------------
+
+function toMat(cv: CV, arr: Uint8Array, w: number, h: number) {
+  const m = new cv.Mat(h, w, cv.CV_8UC1);
+  m.data.set(arr);
+  return m;
+}
+
+function morph(cv: CV, arr: Uint8Array, w: number, h: number, op: number, size: number): Uint8Array {
+  const src = toMat(cv, arr, w, h);
+  const kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(size, size));
+  cv.morphologyEx(src, src, op, kernel);
+  const out = new Uint8Array(src.data);
+  src.delete();
+  kernel.delete();
+  return out;
+}
+
+function distanceTransform(cv: CV, arr: Uint8Array, w: number, h: number): Float32Array {
+  const src = toMat(cv, arr, w, h);
+  const dst = new cv.Mat();
+  cv.distanceTransform(src, dst, cv.DIST_L2, 5);
+  const out = new Float32Array(dst.data32F);
+  src.delete();
+  dst.delete();
+  return out;
+}
+
+interface Comp {
+  label: number;
+  area: number;
+  box: Box;
+  pixels: number[];
+  touchesBorder: boolean;
+}
+
+function components(cv: CV, arr: Uint8Array, w: number, h: number): Comp[] {
+  const src = toMat(cv, arr, w, h);
+  const labels = new cv.Mat();
+  const stats = new cv.Mat();
+  const centroids = new cv.Mat();
+  const count = cv.connectedComponentsWithStats(src, labels, stats, centroids, 8, cv.CV_32S);
+  const comps: Comp[] = [];
+  for (let l = 1; l < count; l++) {
+    const s = stats.data32S.subarray(l * 5, l * 5 + 5);
+    const box = { x: s[0], y: s[1], w: s[2], h: s[3] };
+    comps.push({
+      label: l,
+      area: s[4],
+      box,
+      pixels: [],
+      touchesBorder: box.x === 0 || box.y === 0 || box.x + box.w === w || box.y + box.h === h,
+    });
+  }
+  const lab = labels.data32S;
+  for (let i = 0; i < lab.length; i++) if (lab[i] > 0) comps[lab[i] - 1].pixels.push(i);
+  src.delete();
+  labels.delete();
+  stats.delete();
+  centroids.delete();
+  return comps;
+}
+
+/** Garde les composantes significatives (≥ 1 % de la plus grande) : supprime
+ * poussières et taches isolées sans perdre une monture en plusieurs morceaux
+ * (verres percés, ponts fins). */
+function keepMainComponents(cv: CV, arr: Uint8Array, w: number, h: number): Uint8Array {
+  const comps = components(cv, arr, w, h);
+  if (!comps.length) return arr;
+  const maxArea = Math.max(...comps.map((c) => c.area));
+  const out = new Uint8Array(arr.length);
+  for (const c of comps) {
+    if (c.area < Math.max(0.01 * maxArea, 0.00005 * w * h)) continue;
+    for (const i of c.pixels) out[i] = 255;
+  }
+  return out;
+}
+
+function fillHoles(cv: CV, arr: Uint8Array, w: number, h: number): Uint8Array {
+  const inv = new Uint8Array(arr.length);
+  for (let i = 0; i < arr.length; i++) inv[i] = arr[i] ? 0 : 255;
+  const out = new Uint8Array(arr);
+  for (const c of components(cv, inv, w, h)) {
+    if (c.touchesBorder) continue;
+    for (const i of c.pixels) out[i] = 255;
+  }
+  return out;
+}
+
+/** Composantes de `arr` contenant au moins un pixel de `seeds`. */
+function keepComponentsTouching(cv: CV, arr: Uint8Array, seeds: Uint8Array, w: number, h: number): Uint8Array {
+  const out = new Uint8Array(arr.length);
+  for (const c of components(cv, arr, w, h)) {
+    if (!c.pixels.some((i) => seeds[i])) continue;
+    for (const i of c.pixels) out[i] = 255;
+  }
+  return out;
+}
+
+function boundingBox(arr: Uint8Array, w: number, h: number): Box | null {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!arr[y * w + x]) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const s = [...values].sort((p, q) => p - q);
+  return s[Math.floor(s.length / 2)];
+}
+
+function boxOf(pixels: number[], w: number): Box {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of pixels) {
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/**
+ * Pixels transparents : couleur = moyenne pondérée par l'alpha des voisins
+ * opaques. Sans ça, le filtrage bilinéaire de la texture mélange le blanc du
+ * fond (invisible, alpha 0) dans les bords -> liseré blanc autour de la monture.
+ */
+function bleedColorsIntoTransparent(cv: CV, rgba: Uint8ClampedArray, w: number, h: number): void {
+  const n = w * h;
+  const premul = new cv.Mat(h, w, cv.CV_32FC3);
+  const weight = new cv.Mat(h, w, cv.CV_32FC1);
+  const p = premul.data32F;
+  const wt = weight.data32F;
+  for (let i = 0; i < n; i++) {
+    const al = rgba[i * 4 + 3] / 255;
+    wt[i] = al;
+    for (let c = 0; c < 3; c++) p[i * 3 + c] = rgba[i * 4 + c] * al;
+  }
+  const k = new cv.Size(15, 15);
+  cv.GaussianBlur(premul, premul, k, 0);
+  cv.GaussianBlur(weight, weight, k, 0);
+  const pb = premul.data32F;
+  const wb = weight.data32F;
+  for (let i = 0; i < n; i++) {
+    if (rgba[i * 4 + 3] > 8 || wb[i] < 1e-4) continue;
+    for (let c = 0; c < 3; c++) rgba[i * 4 + c] = pb[i * 3 + c] / wb[i];
+  }
+  premul.delete();
+  weight.delete();
+}

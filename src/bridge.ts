@@ -49,6 +49,9 @@ export const emitReady = (): void => emit("onReady");
 export const emitFaceDetected = (detected: boolean): void => emit("onFaceDetected", detected);
 export const emitCapture = (base64Png: string): void => emit("onCapture", base64Png);
 export const emitError = (message: string): void => emit("onError", message);
+/** Page « Ajouter une monture » : modèle généré et enregistré localement. */
+export const emitFrameCreated = (info: { id: string; label: string; meta: unknown }): void =>
+  emit("onFrameCreated", info);
 
 /** Branche les fonctions globales appelées par Flutter sur le moteur try-on. */
 export function registerBridge(handlers: TryonEngineHandlers): void {

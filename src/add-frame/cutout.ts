@@ -46,6 +46,9 @@ export interface CutoutOptions {
   /** Seuil sur diff (0..1). Absent = seuil automatique. */
   threshold?: number;
   suppressShadows?: boolean;
+  /** Retire les bouts de branches qui dépassent au-dessus de la face avant
+   * (photo prise légèrement d'en haut). Défaut : true. */
+  trimTemples?: boolean;
 }
 
 export interface Box {
@@ -293,6 +296,10 @@ export function cutoutFrame(cv: CV, a: PhotoAnalysis, opts: CutoutOptions): Cuto
   // Ouverture : petits bruits, poussières, résidus d'ombre filiformes.
   mask = morph(cv, mask, w, h, cv.MORPH_OPEN, 3);
   mask = keepMainComponents(cv, mask, w, h);
+  if (opts.trimTemples !== false) {
+    trimTemplesAboveFront(mask, w, h);
+    mask = keepMainComponents(cv, mask, w, h);
+  }
 
   const silhouette = fillHoles(cv, mask, w, h);
   const frameBoxFull = boundingBox(silhouette, w, h);
@@ -301,7 +308,7 @@ export function cutoutFrame(cv: CV, a: PhotoAnalysis, opts: CutoutOptions): Cuto
 
   // --- Verres -------------------------------------------------------------
   const distInside = distanceTransform(cv, silhouette, w, h);
-  const lensRegions = detectLenses(cv, a, silhouette, distInside, frameBoxFull, t);
+  const lensRegions = detectLenses(cv, a, mask, silhouette, distInside, frameBoxFull, t, metal);
   const lensMask = new Uint8Array(n);
   for (const lens of lensRegions) for (const i of lens.pixels) lensMask[i] = lens.id;
 
@@ -323,25 +330,26 @@ export function cutoutFrame(cv: CV, a: PhotoAnalysis, opts: CutoutOptions): Cuto
     const id = lensMask[i];
     if (id && !inner[i]) {
       const lens = lensRegions[id - 1];
-      // Plaquettes / pièces nettement plus foncées que le verre : monture.
-      const a2 = diff[i] > lens.meanDiff + 0.25 ? 1 : lens.alpha;
+      // Métal : plaquettes (nettement plus foncées que le verre) = monture.
+      // Acétate : pas de plaquettes dans le verre, ce qui s'y voit de sombre
+      // est une branche vue par transparence -> traité comme le verre.
+      const a2 = metal && diff[i] > lens.meanDiff + 0.25 ? 1 : lens.alpha;
       alpha[i] = Math.max(alpha[i], a2);
     }
   }
 
   // --- Couleurs ----------------------------------------------------------------
+  // Bordure de la monture et zones transparentes : couleur des pixels
+  // INTÉRIEURS voisins (la bordure mêle monture et fond clair : garder sa
+  // couleur photo donnerait un liseré clair). Verres : couleur photo.
   const rgba = new Uint8ClampedArray(n * 4);
+  const source = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const al = alpha[i];
-    for (let c = 0; c < 3; c++) {
-      const I = a.rgba[i * 4 + c];
-      // Bords : retire la contamination du fond blanc (dé-mélange).
-      const col = !lensMask[i] && al > 0.04 && al < 1 ? (I - (1 - al) * a.background[i * 3 + c]) / al : I;
-      rgba[i * 4 + c] = col;
-    }
-    rgba[i * 4 + 3] = Math.round(al * 255);
+    rgba.set(a.rgba.subarray(i * 4, i * 4 + 3), i * 4);
+    rgba[i * 4 + 3] = Math.round(alpha[i] * 255);
+    source[i] = inner[i] ? 1 : 0;
   }
-  bleedColorsIntoTransparent(cv, rgba, w, h);
+  bleedColors(cv, rgba, w, h, source, (i) => !inner[i] && !(lensMask[i] && alpha[i] > 0));
 
   // --- Recadrage ---------------------------------------------------------------
   const margin = Math.round(0.02 * frameW);
@@ -392,18 +400,22 @@ interface InternalLens {
 
 /**
  * Verres = grandes zones « profondes » de la silhouette (loin de son contour,
- * au-delà de l'épaisseur d'un cercle), étendues par croissance de région sur
- * la couleur. Si la croissance fuit jusqu'au contour extérieur (verre teinté
+ * au-delà de l'épaisseur d'un cercle), étendues par croissance de région :
+ * on avale tout ce qui est sous le seuil de détourage (fond vu à travers un
+ * verre clair, quelle que soit sa teinte : mur gris en haut, table blanche en
+ * bas) ou de couleur proche du cœur du verre (verre teinté). Si la croissance fuit jusqu'au contour extérieur (verre teinté
  * de la même couleur que la monture), on retombe sur une estimation
  * géométrique : la zone profonde dilatée.
  */
 function detectLenses(
   cv: CV,
   a: PhotoAnalysis,
+  mask: Uint8Array,
   silhouette: Uint8Array,
   distInside: Float32Array,
   frameBox: Box,
-  t: number
+  t: number,
+  metal: boolean
 ): InternalLens[] {
   const { width: w, height: h } = a;
   const n = w * h;
@@ -434,6 +446,7 @@ function detectLenses(
 
     const tol = 28;
     const similar = (k: number) =>
+      !mask[k / 3] ||
       Math.abs(a.smooth[k] - ref[0]) < tol &&
       Math.abs(a.smooth[k + 1] - ref[1]) < tol &&
       Math.abs(a.smooth[k + 2] - ref[2]) < tol;
@@ -464,7 +477,12 @@ function detectLenses(
     if (colorBounded) {
       region = new Uint8Array(n);
       for (let i = 0; i < n; i++) region[i] = grown[i] ? 255 : 0;
-      region = fillHoles(cv, morph(cv, region, w, h, cv.MORPH_CLOSE, 5), w, h);
+      // Acétate : fermeture large (~6,5 mm) pour avaler les branches vues à
+      // travers le verre (intrusions fines depuis le cercle). Métal : petite
+      // fermeture, pour garder les plaquettes.
+      const closeSize = metal ? 5 : Math.round(0.05 * frameBox.w) | 1;
+      const roi = boxOf(Array.from(queue.subarray(0, tail)), w);
+      region = fillHoles(cv, morph(cv, region, w, h, cv.MORPH_CLOSE, closeSize, roi), w, h);
     } else {
       region = new Uint8Array(n);
       for (const i of comp.pixels) region[i] = 255;
@@ -568,7 +586,21 @@ function toMat(cv: CV, arr: Uint8Array, w: number, h: number) {
   return m;
 }
 
-function morph(cv: CV, arr: Uint8Array, w: number, h: number, op: number, size: number): Uint8Array {
+/** Opération morphologique ; avec `roi`, limitée à cette boîte (élargie de
+ * la taille du noyau) : les gros noyaux coûtent cher sur l'image entière. */
+function morph(cv: CV, arr: Uint8Array, w: number, h: number, op: number, size: number, roi?: Box): Uint8Array {
+  if (roi) {
+    const x0 = Math.max(0, roi.x - size);
+    const y0 = Math.max(0, roi.y - size);
+    const rw = Math.min(w, roi.x + roi.w + size) - x0;
+    const rh = Math.min(h, roi.y + roi.h + size) - y0;
+    const sub = new Uint8Array(rw * rh);
+    for (let y = 0; y < rh; y++) sub.set(arr.subarray((y0 + y) * w + x0, (y0 + y) * w + x0 + rw), y * rw);
+    const done = morph(cv, sub, rw, rh, op, size);
+    const out = new Uint8Array(arr);
+    for (let y = 0; y < rh; y++) out.set(done.subarray(y * rw, (y + 1) * rw), (y0 + y) * w + x0);
+    return out;
+  }
   const src = toMat(cv, arr, w, h);
   const kernel = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(size, size));
   cv.morphologyEx(src, src, op, kernel);
@@ -625,17 +657,114 @@ function components(cv: CV, arr: Uint8Array, w: number, h: number): Comp[] {
 
 /** Garde les composantes significatives (≥ 1 % de la plus grande) : supprime
  * poussières et taches isolées sans perdre une monture en plusieurs morceaux
- * (verres percés, ponts fins). */
+ * (verres percés, ponts fins). Écarte aussi ce qui touche le bord de l'image
+ * (objet qui dépasse du fond) ou reste à l'écart : les morceaux sont
+ * agrégés de proche en proche à partir du plus gros (un verre peut être
+ * détaché du reste si le pont est fin). */
 function keepMainComponents(cv: CV, arr: Uint8Array, w: number, h: number): Uint8Array {
-  const comps = components(cv, arr, w, h);
+  const comps = components(cv, arr, w, h).sort((p, q) => q.area - p.area);
   if (!comps.length) return arr;
-  const maxArea = Math.max(...comps.map((c) => c.area));
-  const out = new Uint8Array(arr.length);
-  for (const c of comps) {
-    if (c.area < Math.max(0.01 * maxArea, 0.00005 * w * h)) continue;
-    for (const i of c.pixels) out[i] = 255;
+  const main = comps[0];
+  const near = 0.25 * main.box.w;
+  const group = { ...main.box };
+  const kept = [main];
+  let candidates = comps
+    .slice(1)
+    .filter((c) => c.area >= Math.max(0.01 * main.area, 0.00005 * w * h) && !c.touchesBorder);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    candidates = candidates.filter((c) => {
+      const apart =
+        c.box.x > group.x + group.w + near ||
+        c.box.x + c.box.w < group.x - near ||
+        c.box.y > group.y + group.h + near ||
+        c.box.y + c.box.h < group.y - near;
+      if (apart) return true;
+      const x1 = Math.max(group.x + group.w, c.box.x + c.box.w);
+      const y1 = Math.max(group.y + group.h, c.box.y + c.box.h);
+      group.x = Math.min(group.x, c.box.x);
+      group.y = Math.min(group.y, c.box.y);
+      group.w = x1 - group.x;
+      group.h = y1 - group.y;
+      kept.push(c);
+      grew = true;
+      return false;
+    });
   }
+  const out = new Uint8Array(arr.length);
+  for (const c of kept) for (const i of c.pixels) out[i] = 255;
   return out;
+}
+
+/**
+ * Branches visibles AU-DESSUS de la face avant (photo prise un peu d'en
+ * haut) : elles forment des « cornes » sur le profil supérieur, près des
+ * extrémités. Pour chaque moitié, on ajuste une parabole sur le haut de la
+ * monture (moindres carrés, en rejetant itérativement les points qui
+ * dépassent vers le haut), puis on efface, sur les 30 % extérieurs de la
+ * largeur seulement, ce qui dépasse nettement de cette parabole.
+ */
+function trimTemplesAboveFront(mask: Uint8Array, w: number, h: number): void {
+  const box = boundingBox(mask, w, h);
+  if (!box) return;
+  const top = new Array<number>(box.w).fill(-1);
+  for (let x = 0; x < box.w; x++) {
+    for (let y = box.y; y < box.y + box.h; y++) {
+      if (mask[y * w + box.x + x]) {
+        top[x] = y;
+        break;
+      }
+    }
+  }
+  const tol = 0.008 * box.w;
+  const half = box.w / 2;
+  for (const side of [0, 1]) {
+    // x local normalisé : 0 = extrémité extérieure, 1 = centre de la monture.
+    const toCol = (u: number) => Math.round(side === 0 ? u * half : box.w - 1 - u * half);
+    const us: number[] = [];
+    const ys: number[] = [];
+    for (let u = 0.04; u <= 0.75; u += 1 / half) {
+      const y = top[toCol(u)];
+      if (y >= 0) {
+        us.push(u);
+        ys.push(y);
+      }
+    }
+    if (us.length < 10) continue;
+    let keep = us.map(() => true);
+    let k = [0, 0, 0];
+    for (let iter = 0; iter < 6; iter++) {
+      k = polyfit2(us, ys, keep);
+      keep = us.map((u, j) => k[0] + k[1] * u + k[2] * u * u - ys[j] < tol);
+    }
+    for (let u = 0; u <= 0.6; u += 0.5 / half) {
+      const col = box.x + toCol(u);
+      const limit = Math.floor(k[0] + k[1] * u + k[2] * u * u - tol);
+      for (let y = box.y; y < limit; y++) mask[y * w + col] = 0;
+    }
+  }
+}
+
+function polyfit2(us: number[], ys: number[], use: boolean[]): number[] {
+  const A = Array.from({ length: 3 }, () => new Array(4).fill(0));
+  us.forEach((u, j) => {
+    if (!use[j]) return;
+    const t = [1, u, u * u];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) A[r][c] += t[r] * t[c];
+      A[r][3] += t[r] * ys[j];
+    }
+  });
+  for (let col = 0; col < 3; col++) {
+    A[col][col] += 1e-9;
+    for (let r = 0; r < 3; r++) {
+      if (r === col) continue;
+      const f = A[r][col] / A[col][col];
+      for (let c = col; c < 4; c++) A[r][c] -= f * A[col][c];
+    }
+  }
+  return A.map((row, r) => row[3] / row[r]);
 }
 
 function fillHoles(cv: CV, arr: Uint8Array, w: number, h: number): Uint8Array {
@@ -693,20 +822,27 @@ function boxOf(pixels: number[], w: number): Box {
 }
 
 /**
- * Pixels transparents : couleur = moyenne pondérée par l'alpha des voisins
- * opaques. Sans ça, le filtrage bilinéaire de la texture mélange le blanc du
- * fond (invisible, alpha 0) dans les bords -> liseré blanc autour de la monture.
+ * Pixels `target` : couleur = moyenne des pixels `source` voisins (flou
+ * pondéré). Sert aussi aux pixels transparents : sans ça, le filtrage
+ * bilinéaire de la texture mélange le blanc du fond (invisible, alpha 0)
+ * dans les bords -> liseré blanc autour de la monture.
  */
-function bleedColorsIntoTransparent(cv: CV, rgba: Uint8ClampedArray, w: number, h: number): void {
+function bleedColors(
+  cv: CV,
+  rgba: Uint8ClampedArray,
+  w: number,
+  h: number,
+  source: Float32Array,
+  target: (i: number) => boolean
+): void {
   const n = w * h;
   const premul = new cv.Mat(h, w, cv.CV_32FC3);
   const weight = new cv.Mat(h, w, cv.CV_32FC1);
   const p = premul.data32F;
   const wt = weight.data32F;
   for (let i = 0; i < n; i++) {
-    const al = rgba[i * 4 + 3] / 255;
-    wt[i] = al;
-    for (let c = 0; c < 3; c++) p[i * 3 + c] = rgba[i * 4 + c] * al;
+    wt[i] = source[i];
+    for (let c = 0; c < 3; c++) p[i * 3 + c] = rgba[i * 4 + c] * source[i];
   }
   const k = new cv.Size(15, 15);
   cv.GaussianBlur(premul, premul, k, 0);
@@ -714,7 +850,7 @@ function bleedColorsIntoTransparent(cv: CV, rgba: Uint8ClampedArray, w: number, 
   const pb = premul.data32F;
   const wb = weight.data32F;
   for (let i = 0; i < n; i++) {
-    if (rgba[i * 4 + 3] > 8 || wb[i] < 1e-4) continue;
+    if (!target(i) || wb[i] < 1e-4) continue;
     for (let c = 0; c < 3; c++) rgba[i * 4 + c] = pb[i * 3 + c] / wb[i];
   }
   premul.delete();

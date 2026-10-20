@@ -7,6 +7,10 @@ import type { LensRegion } from "./cutout";
  * n'est pas imprimée sur la monture. */
 export const RIM_EDGE_MM = 5;
 
+/** Profondeur de sertissage du verre dans le cercle, de chaque côté : la
+ * partie VISIBLE du verre est plus étroite que la largeur imprimée. */
+export const LENS_GROOVE_MM = 1;
+
 export interface FrameMeasures {
   lensWidthMm: number;
   bridgeWidthMm: number;
@@ -31,15 +35,19 @@ export function computeScale(frameWidthPx: number, m: FrameMeasures): { realWidt
 }
 
 export interface LensCheck {
+  /** Largeur visible mesurée sur la photo. */
   measuredMm: number;
+  /** Largeur visible attendue = largeur imprimée − 2 × sertissage. */
   expectedMm: number;
   /** Écart relatif, en % (positif = verre mesuré plus large qu'attendu). */
   deviationPct: number;
 }
 
-/** Contrôle de cohérence : largeur des verres détectés vs largeur imprimée.
+/** Contrôle de cohérence : largeur visible des verres détectés vs largeur
+ * imprimée (moins le sertissage).
  * Un écart de plus de ~8 % signale un détourage ou des mesures douteux. */
-export function measureLenses(lenses: LensRegion[], mmPerPx: number, expectedMm: number): LensCheck[] {
+export function measureLenses(lenses: LensRegion[], mmPerPx: number, printedMm: number): LensCheck[] {
+  const expectedMm = printedMm - 2 * LENS_GROOVE_MM;
   return lenses.map((l) => {
     const measuredMm = l.box.w * mmPerPx;
     return {

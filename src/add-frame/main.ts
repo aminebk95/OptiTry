@@ -47,6 +47,7 @@ const thresholdInput = $<HTMLInputElement>("threshold");
 const thresholdVal = $<HTMLOutputElement>("threshold-val");
 const thresholdAutoBtn = $<HTMLButtonElement>("threshold-auto");
 const shadowsInput = $<HTMLInputElement>("shadows");
+const trimTemplesInput = $<HTMLInputElement>("trim-temples");
 const cutoutInfo = $<HTMLParagraphElement>("cutout-info");
 const validateBtn = $<HTMLButtonElement>("validate-btn");
 
@@ -173,7 +174,12 @@ function renderCutout(cv: CV): void {
   const a = state.analysis!;
   const threshold = parseFloat(thresholdInput.value);
   thresholdVal.textContent = threshold.toFixed(3);
-  const cutout = cutoutFrame(cv, a, { frameType: frameType(), threshold, suppressShadows: shadowsInput.checked });
+  const cutout = cutoutFrame(cv, a, {
+    frameType: frameType(),
+    threshold,
+    suppressShadows: shadowsInput.checked,
+    trimTemples: trimTemplesInput.checked,
+  });
   state.cutout = cutout;
   drawImage(cutoutCanvas, cutout);
 
@@ -204,6 +210,7 @@ function scheduleCutout(): void {
 
 thresholdInput.addEventListener("input", scheduleCutout);
 shadowsInput.addEventListener("change", scheduleCutout);
+trimTemplesInput.addEventListener("change", scheduleCutout);
 document.querySelectorAll('input[name="frame-type"]').forEach((el) => el.addEventListener("change", () => state.analysis && scheduleCutout()));
 thresholdAutoBtn.addEventListener("click", () => {
   if (!state.analysis) return;
@@ -301,7 +308,7 @@ function renderScale(cutout: CutoutResult, m: FrameMeasures, mmPerPx: number, re
     ["Largeur photo", `${fb.w} px`],
     ["Échelle", `${mmPerPx.toFixed(4)} mm/px (${(1 / mmPerPx).toFixed(2)} px/mm)`],
     ["Hauteur monture", `${(fb.h * mmPerPx).toFixed(1)} mm`],
-    ...checks.map((c, i): [string, string] => [`Verre ${i + 1}`, `${c.measuredMm} mm mesuré / ${c.expectedMm} mm imprimé (${c.deviationPct > 0 ? "+" : ""}${c.deviationPct} %)`]),
+    ...checks.map((c, i): [string, string] => [`Verre ${i + 1}`, `${c.measuredMm} mm visible / ${c.expectedMm} mm attendu (${m.lensWidthMm} − 2 mm de sertissage) (${c.deviationPct > 0 ? "+" : ""}${c.deviationPct} %)`]),
   ];
   scaleFacts.replaceChildren(
     ...facts.flatMap(([k, v]) => {

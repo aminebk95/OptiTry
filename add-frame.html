@@ -25,7 +25,7 @@
             <text x="120" y="122" text-anchor="middle">bien centrée, ~80 % de la largeur</text>
           </svg>
           <ul>
-            <li><b>Bien de face</b>, téléphone parallèle à la monture, branches ouvertes.</li>
+            <li><b>Bien de face</b>, téléphone à hauteur de la monture (pas au-dessus : les branches dépasseraient).</li>
             <li><b>Fond blanc</b> uni (feuille A3/A4), qui dépasse largement la monture.</li>
             <li><b>Sans ombre</b> : lumière du jour diffuse, pas de flash direct.</li>
             <li>La monture remplit environ 80 % de la largeur de la photo.</li>
@@ -66,6 +66,7 @@
           <button class="ghost small" id="threshold-auto">Auto</button>
         </div>
         <label class="check"><input type="checkbox" id="shadows" checked /> Supprimer les ombres</label>
+        <label class="check"><input type="checkbox" id="trim-temples" checked /> Retirer les branches qui dépassent au-dessus</label>
         <p class="hint">Trop de fond gardé → monter le seuil. Monture rongée ou verres manquants → le baisser. Monture métal claire qui disparaît → décocher « ombres ».</p>
         <p class="info" id="cutout-info"></p>
         <button class="primary" id="validate-btn">Valider le détourage</button>

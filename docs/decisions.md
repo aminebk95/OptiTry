@@ -263,3 +263,25 @@ au plus coûteux pour la note :
 
 À **ne pas** couper (cœur du sujet) : essayage virtuel, place_order atomique, RLS des avis,
 forme du visage + recommandations expliquées.
+
+## 6. Phase 2 — authentification et navigation
+
+### D10 — Aiguillage par état de session (pas de « splash » qui navigue)
+`SessionViewModel` observe `auth.sessionStatus` de supabase-kt (session sauvegardée sur
+l'appareil et rafraîchie automatiquement), charge `profiles` et produit un `SessionState` :
+`Loading`, `SignedOut`, `NeedsRole`, `Client`, `Opticien(hasShop)`, `Admin`, `Error`.
+`RootScreen` affiche l'espace correspondant ; **chaque espace a son propre NavHost**
+(authentification, client, opticien). Avantages : connexion, déconnexion, choix du rôle
+ou expiration de session redirigent automatiquement, sans manipuler de pile de navigation,
+et aucun écran d'un rôle n'est atteignable depuis l'autre.
+
+### D11 — Google : Credential Manager + ID token + nonce
+`GetSignInWithGoogleOption` (bouton explicite « Continuer avec Google ») avec le client
+OAuth **Web** ; le hash SHA-256 d'un nonce aléatoire est envoyé à Google, le nonce en clair
+à Supabase (`signInWith(IDToken)`), qui vérifie la correspondance (protection anti-rejeu).
+Configuration pas à pas : `docs/configuration.md`.
+
+### D12 — Versions
+AGP 9.4.1 (Kotlin intégré, Kotlin 2.2.20 pour les plugins Compose / Serialization),
+Compose BOM 2025.08.00 (Material 3 1.3.2), Navigation 2.9.3 (routes typées),
+supabase-kt 3.2.2 + Ktor 3.2.2 (OkHttp), Credential Manager 1.5.0, googleid 1.1.1.

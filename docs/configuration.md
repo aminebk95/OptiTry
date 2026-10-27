@@ -1,0 +1,90 @@
+# Configuration : clés Supabase et connexion Google
+
+Toutes les clés vont dans `local.properties` (à la racine du projet, **jamais commité**),
+puis **Build → Rebuild Project** (elles sont copiées dans `BuildConfig` à la compilation).
+
+```properties
+sdk.dir=...                         # déjà présent, ne pas toucher
+SUPABASE_URL=https://xxxxxxxx.supabase.co
+SUPABASE_ANON_KEY=eyJhbGciOi...
+GOOGLE_WEB_CLIENT_ID=1234567890-abcdef.apps.googleusercontent.com
+```
+
+## 1. Supabase (obligatoire)
+
+**Project Settings → API** (ou **Data API**) : *Project URL* → `SUPABASE_URL`,
+clé *anon public* → `SUPABASE_ANON_KEY`. Ne jamais utiliser la clé `service_role` dans l'app.
+
+Pour le développement : **Authentication → Sign In / Providers → Email** → désactiver
+*Confirm email* (sinon chaque inscription attend un clic dans un email ; l'app gère les deux cas).
+
+## 2. Connexion Google (facultatif pour tester le reste)
+
+Principe : l'app obtient un **ID token** Google via Credential Manager, puis l'échange
+contre une session Supabase (`signInWith(IDToken)` avec un nonce). Il faut **deux**
+clients OAuth dans le même projet Google Cloud :
+- un client **Web** : son ID est donné à l'app (`GOOGLE_WEB_CLIENT_ID`) ET à Supabase,
+  qui vérifie que le token lui est destiné ;
+- un client **Android** : il n'apparaît pas dans le code, mais Google refuse de délivrer
+  un token à une app (nom de package + empreinte SHA-1) qu'il ne connaît pas.
+
+### 2.1 Google Cloud Console — https://console.cloud.google.com
+
+1. **Créer un projet** (sélecteur de projet en haut → *Nouveau projet*) : `OptiTry`.
+2. **Écran de consentement** : menu **Google Auth Platform** (anciennement *API et services →
+   Écran de consentement OAuth*) → *Commencer* :
+   - nom de l'application `OptiTry`, email d'assistance = votre Gmail ;
+   - audience **Externe** ;
+   - coordonnées du développeur = votre email → *Créer*.
+   - **Audience → Utilisateurs test → Ajouter** : les adresses Gmail qui testeront l'app
+     (tant que l'app est « en test », seules ces adresses peuvent se connecter).
+   - Accès aux données : les champs d'application par défaut (`openid`, `email`, `profile`)
+     suffisent, rien à ajouter.
+3. **Client Web** : **Clients → Créer un client** :
+   - type **Application Web**, nom `OptiTry Supabase` ;
+   - *URI de redirection autorisés* : `https://<votre-ref>.supabase.co/auth/v1/callback`
+     (copiable depuis la page du fournisseur Google dans Supabase, cf. 2.2) ;
+   - *Créer* → notez **l'ID client** et le **code secret**.
+4. **Client Android** : **Clients → Créer un client** :
+   - type **Android**, nom `OptiTry Android (debug)` ;
+   - nom du package : **`isimm.ing1x.projetsem`** ;
+   - empreinte SHA-1 du certificat de debug de ce PC :
+     ```
+     DA:1D:8C:EA:AB:64:F7:8A:EA:AC:6D:6C:FA:31:FA:17:91:C3:9F:6B
+     ```
+     (pour la retrouver : `gradlew signingReport` dans le terminal d'Android Studio, ligne
+     `SHA1` de la variante `debug` ; ou
+     `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android`).
+     Un autre PC ou une version *release* signée a une autre empreinte : ajouter un client
+     Android par empreinte.
+   - *Créer*. Rien à copier.
+
+### 2.2 Supabase
+
+**Authentication → Sign In / Providers → Google** :
+- activer **Enable Sign in with Google** ;
+- **Client IDs** : l'ID client **Web** ;
+- **Client Secret** : le code secret du client **Web** ;
+- laisser **Skip nonce checks** désactivé (l'app envoie un nonce) ;
+- *Save*.
+
+### 2.3 Application
+
+`GOOGLE_WEB_CLIENT_ID=<ID client Web>` dans `local.properties`, puis Rebuild.
+
+### 2.4 Tester
+
+L'appareil doit avoir les services Google Play et un compte Google **ajouté dans les
+paramètres Android** (émulateur : image « Google Play » ou « Google APIs »,
+puis Paramètres → Comptes → Ajouter un compte Google). Le compte doit faire partie des
+utilisateurs test (2.1).
+
+| Message / symptôme | Cause probable |
+|---|---|
+| « Connexion Google non configurée » | `GOOGLE_WEB_CLIENT_ID` absent, ou pas de Rebuild |
+| « Aucun compte Google disponible » | aucun compte Google sur l'appareil, ou client Android (package / SHA-1) manquant ou erroné |
+| « Connexion Google impossible : …DEVELOPER_ERROR… » | SHA-1 ou nom de package du client Android incorrect |
+| « La connexion Google n'est pas activée dans Supabase » | fournisseur Google désactivé dans Supabase |
+| « Échec de la vérification du compte Google » | Client ID dans Supabase ≠ client Web de l'app |
+
+Les changements côté Google peuvent mettre quelques minutes à s'appliquer.

@@ -1,9 +1,7 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.Projetsem" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!-- Thème de la fenêtre uniquement (fond pendant le démarrage) :
+         toute l'interface est dessinée en Jetpack Compose (cf. core/ui/theme). -->
+    <style name="Theme.OptiTry" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
-
-    <style name="Theme.Projetsem" parent="Base.Theme.Projetsem" />
 </resources>

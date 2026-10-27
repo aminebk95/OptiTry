@@ -1,0 +1,90 @@
+@startuml cas-utilisation
+' Diagramme de cas d'utilisation — OptiTry
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Visiteur" as V
+actor "Client" as C
+actor "Opticien" as O
+actor "Admin" as A
+actor "Google" as G <<système>>
+actor "Supabase" as S <<système>>
+
+V <|-- C
+V <|-- O
+
+rectangle "Application OptiTry (Android)" {
+  usecase "S'inscrire / se connecter\n(email ou Google)" as UC_Auth
+  usecase "Choisir son rôle\n(une seule fois)" as UC_Role
+
+  ' --- Client
+  usecase "Consulter l'accueil\n(recommandations)" as UC_Home
+  usecase "Rechercher / filtrer\nles montures" as UC_Search
+  usecase "Voir le détail\nd'une monture" as UC_Detail
+  usecase "Essayer virtuellement\n(caméra + 3D)" as UC_Try
+  usecase "Enregistrer / partager\nla photo d'essayage" as UC_Capture
+  usecase "Analyser la forme\ndu visage" as UC_Face
+  usecase "Gérer ses favoris" as UC_Fav
+  usecase "Gérer son panier" as UC_Cart
+  usecase "Passer commande" as UC_Order
+  usecase "Payer (carte simulée\nou à la livraison)" as UC_Pay
+  usecase "Suivre ses commandes" as UC_Track
+  usecase "Noter un article acheté" as UC_Review
+
+  ' --- Opticien
+  usecase "Compléter le profil\nde sa boutique" as UC_Shop
+  usecase "Gérer ses articles\n(CRUD + photos)" as UC_Frames
+  usecase "Associer un modèle 3D" as UC_Model
+  usecase "Numériser une vraie\nmonture (photo + mesures)" as UC_Scan
+  usecase "Choisir un modèle\nde la bibliothèque" as UC_Lib
+  usecase "Traiter les commandes\n(changer le statut)" as UC_Process
+  usecase "Consulter avis et\ntableau de bord" as UC_Dash
+}
+
+rectangle "Tableau de bord Supabase" {
+  usecase "Modérer les données\n(utilisateurs, avis...)" as UC_Admin
+}
+
+V --> UC_Auth
+UC_Auth ..> UC_Role : <<include>>\n(1re connexion)
+UC_Auth --> G
+UC_Auth --> S
+
+C --> UC_Home
+C --> UC_Search
+C --> UC_Detail
+C --> UC_Face
+C --> UC_Fav
+C --> UC_Cart
+C --> UC_Track
+C --> UC_Review
+
+UC_Detail <.. UC_Try : <<extend>>
+UC_Try <.. UC_Capture : <<extend>>
+UC_Cart <.. UC_Order : <<extend>>
+UC_Order ..> UC_Pay : <<include>>
+note right of UC_Home
+  Les recommandations utilisent la forme
+  du visage si elle a été analysée.
+end note
+note right of UC_Review
+  Autorisé seulement si une commande
+  LIVREE contient l'article
+  (vérifié côté base).
+end note
+
+O --> UC_Shop
+O --> UC_Frames
+O --> UC_Process
+O --> UC_Dash
+UC_Frames <.. UC_Model : <<extend>>
+UC_Scan --|> UC_Model
+UC_Lib --|> UC_Model
+note right of UC_Frames
+  Précondition : profil de la
+  boutique complété.
+end note
+
+A --> UC_Admin
+@enduml

@@ -1,0 +1,193 @@
+@startuml classes
+' Diagramme de classes du domaine — OptiTry
+' (reflète le schéma Supabase ; les types Kotlin du package domain/ en découlent)
+hide empty methods
+skinparam classAttributeIconSize 0
+
+enum Role {
+  CLIENT
+  OPTICIEN
+  ADMIN
+}
+enum FrameShape {
+  RECTANGULAIRE
+  CARREE
+  RONDE
+  OVALE
+  AVIATEUR
+  PAPILLON
+  WAYFARER
+}
+enum FaceShape {
+  OVALE
+  RONDE
+  CARREE
+  RECTANGULAIRE
+  COEUR
+  DIAMANT
+}
+enum OrderStatus {
+  EN_ATTENTE
+  CONFIRMEE
+  PRETE
+  EXPEDIEE
+  LIVREE
+  ANNULEE
+}
+enum DeliveryMode {
+  RETRAIT
+  LIVRAISON
+}
+enum PaymentMethod {
+  A_LA_LIVRAISON
+  CARTE_SIMULEE
+}
+enum PaymentStatus {
+  EN_ATTENTE
+  PAYE
+  ECHEC
+}
+enum Gender {
+  HOMME
+  FEMME
+  UNISEXE
+  ENFANT
+}
+
+class Profile {
+  id : UUID  <<= auth.users.id>>
+  role : Role?  <<figé après choix>>
+  fullName : String
+  phone : String?
+  avatarPath : String?
+  createdAt : Instant
+}
+
+class Shop {
+  id : UUID
+  name : String
+  description : String?
+  address : String
+  city : String
+  phone : String
+  lat : Double?
+  lng : Double?
+  openingHours : String
+  logoPath : String?
+  isComplete() : Boolean
+}
+
+class Frame {
+  id : UUID
+  brand : String
+  model : String
+  price : Decimal
+  stock : Int
+  shape : FrameShape
+  gender : Gender
+  material : String
+  color : String
+  colorHex : String?
+  lensWidthMm : Int
+  bridgeWidthMm : Int
+  templeLengthMm : Int
+  modelPath : String?  <<.glb Storage>>
+  libraryModelId : String?  <<catalog.json>>
+  thumbnailPath : String?
+  isActive : Boolean
+  viewCount : Int
+  ratingAvg : Double  <<trigger>>
+  ratingCount : Int  <<trigger>>
+}
+
+class FramePhoto {
+  path : String
+  position : Int
+}
+
+class FaceProfile {
+  shape : FaceShape
+  confidence : Double
+  measures : JSON
+  createdAt : Instant
+}
+
+class Favorite {
+  createdAt : Instant
+}
+
+class CartItem {
+  quantity : Int
+}
+
+class Order {
+  id : UUID
+  status : OrderStatus
+  deliveryMode : DeliveryMode
+  deliveryAddress : String?
+  paymentMethod : PaymentMethod
+  paymentStatus : PaymentStatus
+  total : Decimal
+  createdAt : Instant
+  confirmedAt / shippedAt /
+  deliveredAt / cancelledAt : Instant?
+}
+
+class OrderItem {
+  quantity : Int
+  unitPrice : Decimal  <<copié à l'achat>>
+}
+
+class Review {
+  rating : Int  <<1..5>>
+  comment : String?
+  createdAt : Instant
+  updatedAt : Instant
+}
+
+class Recommendation <<résultat RPC>> {
+  frame : Frame
+  score : Double
+  reasons : List<String>
+}
+
+interface PaymentProvider <<Kotlin>> {
+  id : PaymentMethod
+  isSimulation : Boolean
+  pay(orders : List<Order>, card : CardInput?) : PaymentResult
+}
+class CashOnDeliveryProvider
+class SimulatedCardProvider
+PaymentProvider <|.. CashOnDeliveryProvider
+PaymentProvider <|.. SimulatedCardProvider
+note bottom of PaymentProvider
+  Point d'extension : KonnectProvider,
+  FlouciProvider... (non implémentés)
+end note
+
+Profile "1" -- "0..1" Shop : possède >
+Profile "1" -- "0..1" FaceProfile : a >
+Shop "1" *-- "0..*" Frame : publie >
+Frame "1" *-- "0..*" FramePhoto
+Profile "1" -- "0..*" Favorite
+Favorite "0..*" -- "1" Frame
+Profile "1" -- "0..*" CartItem
+CartItem "0..*" -- "1" Frame
+Profile "1" -- "0..*" Order : passe >
+Shop "1" -- "0..*" Order : reçoit >
+Order "1" *-- "1..*" OrderItem
+OrderItem "0..*" -- "1" Frame
+Profile "1" -- "0..*" Review : écrit >
+Review "0..*" -- "1" Frame : porte sur >
+Recommendation ..> Frame
+Recommendation ..> FaceProfile : utilise
+
+Profile ..> Role
+Frame ..> FrameShape
+Frame ..> Gender
+FaceProfile ..> FaceShape
+Order ..> OrderStatus
+Order ..> DeliveryMode
+Order ..> PaymentMethod
+Order ..> PaymentStatus
+@enduml

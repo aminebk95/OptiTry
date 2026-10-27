@@ -1,0 +1,54 @@
+@startuml sequence-essayer
+' Séquence « Essayer » : WebView try-on embarquée dans l'app Kotlin
+autonumber
+actor Client
+participant "FrameDetailScreen" as Detail
+participant "TryOnScreen\n(Compose + AndroidView)" as Screen
+participant "TryOnViewModel" as VM
+participant "WebView\n+ WebViewAssetLoader" as WV
+participant "Module web tryon/\n(index.html : main.ts, bridge.ts)" as Web
+participant "MediaPipe\nFace Landmarker" as MP
+participant "TryOnBridge\n(@JavascriptInterface)" as Bridge
+database "Supabase Storage\n(frame-models)" as ST
+participant "MediaStore /\nIntent de partage" as OS
+
+Client -> Detail : « Essayer »
+Detail -> Screen : navigate(tryon/{frameId})
+Screen -> Screen : demande permission CAMERA (runtime)
+alt permission refusée
+  Screen --> Client : écran d'explication + bouton « Paramètres »
+else accordée
+  Screen -> WV : loadUrl("https://appassets.androidplatform.net/assets/tryon/index.html?embedded=1")
+  WV -> Web : chargement (contexte sécurisé HTTPS)
+  Web -> WV : getUserMedia(caméra frontale)
+  WV -> Screen : WebChromeClient.onPermissionRequest
+  Screen -> WV : request.grant(RESOURCE_VIDEO_CAPTURE)
+  Web -> MP : initFaceLandmarker() (modèle + wasm locaux)
+  Web -> Bridge : OptiTryAndroid.postMessage("onReady", "{}")
+  Bridge -> VM : onReady()
+  VM -> WV : evaluateJavascript("loadFrame({modelUrl, shape, color, lensTint})")
+  Web -> ST : GET .glb (URL publique)\nou modèle de la bibliothèque (assets)
+  ST --> Web : fichier .glb
+  loop chaque image vidéo
+    Web -> MP : detectForVideo()
+    MP --> Web : landmarks + matrice
+    Web -> Web : place / met à l'échelle la monture (Three.js)
+  end
+  Web -> Bridge : postMessage("onFaceDetected", "true")
+  Bridge -> VM : faceDetected = true
+  VM --> Screen : masque l'aide « placez votre visage »
+
+  Client -> Screen : change teinte des verres / taille
+  Screen -> WV : evaluateJavascript("setLens('clear')")
+
+  Client -> Screen : bouton « Photo »
+  Screen -> WV : evaluateJavascript("capture()")
+  Web -> Bridge : postMessage("onCapture", base64Png)
+  Bridge -> VM : onCapture(base64)
+  VM -> OS : MediaStore.insert (Pictures/OptiTry)
+  OS --> VM : Uri
+  VM --> Screen : aperçu + « Partager »
+  Client -> Screen : « Partager »
+  Screen -> OS : Intent.ACTION_SEND (image/png, Uri)
+end
+@enduml

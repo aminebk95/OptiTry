@@ -1,0 +1,63 @@
+@startuml sequence-acheter
+' Séquence « Acheter » : du panier à la commande payée
+autonumber
+actor Client
+participant "CheckoutScreen\n(Compose)" as UI
+participant "CheckoutViewModel" as VM
+participant "CartCalculator" as Calc
+participant "OrderRepository" as Repo
+participant "PaymentProvider\n(Simulé / À la livraison)" as Pay
+database "Supabase\nPostgreSQL" as DB
+
+Client -> UI : ouvre « Valider le panier »
+UI -> VM : init
+VM -> Repo : getCart()
+Repo -> DB : select cart_items + frames (RLS : user_id = auth.uid())
+DB --> Repo : lignes du panier
+Repo --> VM : List<CartLine>
+VM -> Calc : groupByShop(lines)
+Calc --> VM : sous-totaux par boutique + total
+VM --> UI : état (1 commande par boutique)
+
+Client -> UI : choisit réception (retrait / livraison + adresse)\net paiement (carte SIMULÉE / à la livraison)
+Client -> UI : « Confirmer la commande »
+UI -> VM : placeOrder(mode, adresse, paiement)
+VM -> Repo : placeOrder(...)
+Repo -> DB : rpc place_order(mode, adresse, paiement)
+
+group Transaction Postgres (atomique)
+  DB -> DB : verrouille les frames (SELECT ... FOR UPDATE)
+  alt stock insuffisant ou article inactif
+    DB --> Repo : exception « STOCK_INSUFFISANT: <article> »
+    Repo --> VM : Result.failure
+    VM --> UI : message d'erreur, panier inchangé
+  else stock OK
+    DB -> DB : pour chaque boutique : INSERT orders (EN_ATTENTE)
+    DB -> DB : INSERT order_items (prix_unitaire = prix actuel)
+    DB -> DB : UPDATE frames SET stock = stock - quantité
+    DB -> DB : DELETE cart_items du client
+    DB --> Repo : liste des commandes créées
+  end
+end
+
+Repo --> VM : List<Order>
+alt paiement = CARTE_SIMULEE
+  VM -> Pay : pay(orders, carte)
+  Pay -> Pay : contrôle Luhn + délai simulé\n(AUCUN débit réel)
+  Pay -> DB : rpc simulate_card_payment(order_ids)
+  DB --> Pay : payment_status = PAYE
+  Pay --> VM : PaymentResult.Success
+else paiement = A_LA_LIVRAISON
+  VM -> Pay : pay(orders, null)
+  Pay --> VM : PaymentResult.Pending (payé à la réception)
+end
+VM --> UI : écran de confirmation (n° de commande(s))
+UI --> Client : « Commande enregistrée »
+
+== Plus tard : suivi ==
+actor Opticien
+Opticien -> DB : rpc update_order_status(order_id, CONFIRMEE → ... → LIVREE)
+DB -> DB : vérifie propriétaire + transition autorisée
+Client -> DB : lit ses commandes (RLS)
+DB --> Client : statut LIVREE → invitation à noter
+@enduml

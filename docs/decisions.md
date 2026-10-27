@@ -1,0 +1,265 @@
+# OptiTry — Décisions d'architecture (Phase 0)
+
+> Document vivant : chaque décision est datée et justifiée. Il sert de base au rapport.
+
+## 1. État des lieux du module web `tryon/`
+
+Emplacement : `C:\Users\MSI\Desktop\PROJET\tryon` (dépôt git propre, 4 commits, branche
+de travail avec **modifications non commitées** sur `add-frame` : `cutout.ts`, `main.ts`,
+`styles.css`, `add-frame.html`, nouveau fichier `view-check.ts`).
+
+Stack : TypeScript 5.6, Vite 5.4, Three.js 0.169, `@mediapipe/tasks-vision` 0.10.17,
+OpenCV.js 4.10 (chargé à la demande). Deux pages Vite : `index.html` (essayage) et
+`add-frame.html` (numérisation). Tous les binaires sont servis en local (pas de CDN) :
+`public/models/face_landmarker.task`, `public/models/wasm/`, `public/vendor/opencv.js`
+(ces trois-là sont régénérés par `npm install` + `npm run fetch-model`, ignorés par git).
+
+### 1.1 API exacte du pont (`src/bridge.ts`)
+
+| Sens | Nom | Signature | Émis / appelé où |
+|---|---|---|---|
+| Hôte → web | `window.loadFrame` | `(p: { modelId: string; color?: string; lensTint?: "clear"\|"dark"; size?: "standard"\|"large" })` | Cherche `modelId` **dans le catalogue chargé** (catalog.json + montures IndexedDB). Inconnu → `onError`. |
+| Hôte → web | `window.setColor` | `(hex: string)` | Recolore le matériau « frame » (sans effet sur un .glb sans matériau nommé `frame`). |
+| Hôte → web | `window.setLens` | `("clear" \| "dark")` | Teinte des verres. |
+| Hôte → web | `window.setSize` | `("standard" \| "large")` | Facteur 0,95 / 1,03 de la largeur tempe-à-tempe. |
+| Web → hôte | `onReady` | `()` | Après caméra + MediaPipe + 1re monture chargés. |
+| Web → hôte | `onFaceDetected` | `(detected: boolean)` | À chaque changement visible/non visible. |
+| Web → hôte | `onCapture` | `(base64Png: string)` | Clic sur le bouton capture (PNG composite vidéo + 3D, sans le préfixe `data:`). |
+| Web → hôte | `onError` | `(message: string)` | Catalogue, caméra, MediaPipe, erreurs fatales, add-frame. |
+| Web → hôte | `onFrameCreated` | `({ id, label, meta: OptiTryFrameMeta })` | add-frame, bouton « Essayer maintenant » (après enregistrement IndexedDB). |
+
+Transport actuel des événements : `window.flutter_inappwebview.callHandler(name, ...args)`,
+repli `console.log` dans un navigateur. **Ce transport est spécifique à Flutter.**
+
+### 1.2 Autres points d'API
+
+- `GlassesConfig` (`scene/glasses-loader.ts`) : `{ id, label, shape: "wayfarer"|"round"|"aviator",
+  modelUrl?, offset, rotationDeg, glbSizeAdjust?, colors[] }`. Un `.glb` est calé
+  automatiquement (heuristique « tranche avant » ou métadonnées `userData.optitry`
+  `{ frontWidth, lensCenterY }` écrites par add-frame). Échec de chargement → monture
+  procédurale de la forme `shape`.
+- Catalogue de démo : **`public/demo/catalog.json`** (et non `public/models/catalog.json`) :
+  6 entrées — 3 procédurales (`wayfarer-demo`, `round-demo`, `aviator-demo`) et 3 .glb
+  (`aviator-glb`, `titanium-glb`, `black-glb` dans `public/glasses/glb/`).
+- `custom-frames.ts` : montures générées stockées en IndexedDB (`optitry/customFrames`),
+  `StoredFrame { id, label, createdAt, glb: Blob, thumbnail: Blob, meta }`.
+- `add-frame/upload.ts` : `uploadFrame(frame: FrameUpload): Promise<{ modelUrl, thumbnailUrl }>`
+  avec `FrameUpload { id, label, glb: Blob, thumbnail: Blob, meta: OptiTryFrameMeta }`,
+  `UPLOAD_AVAILABLE = false` (bouton désactivé). Commentaires orientés Firebase.
+- `OptiTryFrameMeta` : `{ version: 1, source: "photo", frontWidth, lensCenterY,
+  measures: { lensWidthMm, bridgeWidthMm, templeLengthMm }, frameType, color, mmPerPx }`.
+- add-frame accepte en URL `?photo=…&marking=52-18-140&type=metal` (dev).
+- `face-tracking.ts` expose déjà `getFaceWidth()` (landmarks 234/454) « réservé à la
+  forme du visage » : point d'entrée naturel pour le mode analyse.
+
+### 1.3 Incompatibilités à corriger dans `tryon/` (modifications minimales)
+
+| # | Problème | Correction prévue (phase) |
+|---|---|---|
+| T1 | Pont Flutter uniquement. | Ajouter un transport Android : `window.OptiTryAndroid.postMessage(event, jsonString)` (`addJavascriptInterface` n'accepte que des types primitifs → JSON). Flutter et console conservés en repli. (P3/P4) |
+| T2 | Chemins absolus (`/demo/catalog.json`, `/models/...`, `/vendor/opencv.js`, `/glasses/glb/...`, `location.href = "/?frame="`). Cassés avec `base: './'` sous `/assets/tryon/`. | Passer par `import.meta.env.BASE_URL` / chemins relatifs ; `base: './'` dans `vite.config.ts`. (P4) |
+| T3 | `loadFrame` ne connaît que les `modelId` du catalogue local. | Accepter aussi `{ modelUrl, shape, label }` (URL publique Storage) → `GlassesConfig` à la volée. (P4) |
+| T4 | L'interface embarque son propre catalogue, bouton téléchargement `<a download>` (inopérant en WebView). | Mode `?embedded=1` : masque le panneau catalogue / partage web, la capture passe uniquement par `onCapture` ; `window.capture()` appelable par l'hôte. (P4) |
+| T5 | `uploadFrame` vide. | Implémentation « via l'hôte » : envoie `{ label, meta, glbBase64, thumbnailBase64 }` dans l'événement `onFrameUpload` ; Kotlin uploade avec la session supabase-kt et répond par `window.onFrameUploaded({ ok, modelPath })`. (P3) |
+| T6 | Pas d'analyse de forme du visage. | `src/face-shape/` (mesures + classification pure, testée avec Vitest) + `?mode=analyze` + événement `onFaceShape`. (P7) |
+
+## 2. Décisions
+
+### D1 — Emplacement du dépôt (choix de l'étudiant, 27/10/2026)
+Le développement se fait dans `C:\Users\MSI\StudioProjects\projetsem` (dépôt git, branche
+`main`), package `isimm.ing1x.projetsem` (figé : il sert à l'empreinte SHA-1 Google). Le
+projet Android Studio existant (modèle *Views*) est converti en Jetpack Compose en Phase 2
+(AGP 9.4.1, compileSdk 37, minSdk 26 conservés).
+
+```
+projetsem/
+  app/          application Android (Kotlin, Compose)
+  supabase/     schema.sql, functions.sql, policies.sql, seed.sql, tests.sql
+  docs/         uml/ (PlantUML), decisions.md
+```
+
+Le module web reste pour l'instant dans `C:\Users\MSI\Desktop\PROJET\tryon` (son propre
+dépôt) et sera intégré au moment de l'essayage virtuel : son chemin sera lu dans
+`local.properties` (`tryon.dir=…`) par la tâche Gradle qui copie le build dans les assets.
+
+### D2 — Git : dépôts séparés pour l'instant
+`projetsem` et `tryon/` ont chacun leur dépôt. Lors de l'intégration, on pourra rapatrier
+`tryon/` dans `projetsem/tryon` en conservant son historique
+(`git subtree add --prefix=tryon <chemin du dépôt tryon> master`, après avoir commité le
+travail en cours de `tryon/`). Décision à prendre à ce moment-là.
+
+### D3 — Injection de dépendances : manuelle (`AppContainer`)
+Un `AppContainer` créé dans `OptiTryApp : Application` instancie le client Supabase et
+les repositories ; les ViewModels sont créés via `viewModelFactory { initializer { … } }`.
+Justification : ~15 repositories/ViewModels seulement ; Hilt ajoute KSP + plugin Gradle,
+dont la compatibilité avec AGP 9 / Kotlin intégré est récente et source de pertes de
+temps de build ; la DI manuelle est explicite et facile à expliquer à la soutenance.
+Le découpage par interfaces (`domain/…Repository`) rend une migration vers Hilt triviale.
+
+### D4 — Architecture Android
+MVVM + couches, **un package par fonctionnalité** :
+
+```
+isimm.ing1x.optitry/
+  OptiTryApp.kt, MainActivity.kt
+  core/
+    di/AppContainer.kt
+    supabase/SupabaseProvider.kt        (Auth, Postgrest, Storage, Functions)
+    ui/theme/, ui/components/           (LoadingState, ErrorState, EmptyState, RatingBar…)
+    navigation/OptiTryNavHost.kt, Routes.kt
+    util/Result.kt, Formatters.kt (prix en TND, dates)
+  feature/
+    auth/       data/ domain/ ui/   (login, inscription, Google, choix du rôle)
+    shop/       …                   (profil boutique opticien)
+    frames/     …                   (CRUD articles opticien, photos, modèle 3D)
+    catalog/    …                   (accueil, recherche, filtres, détail, favoris)
+    tryon/      …                   (WebView essayage + add-frame, TryOnBridge)
+    cart/       …                   (panier, CartCalculator)
+    orders/     …                   (commandes client + opticien, PaymentProvider)
+    reviews/    …
+    faceshape/  …
+    recommendations/ …
+    dashboard/  …                   (statistiques opticien)
+```
+Chaque écran : `XxxScreen` (Compose, sans logique) ← `XxxViewModel` (`StateFlow<XxxUiState>`
+avec `Loading / Error / Empty / Content`) ← `XxxRepository` (interface domain, implémentation
+data qui parle à supabase-kt). La logique pure (calcul du panier, regroupement par boutique,
+validation Luhn) vit dans `domain/` et est testée en JUnit sans Android.
+
+Navigation : deux graphes (`client`, `opticien`) + un graphe `auth`. Au démarrage,
+`SessionViewModel` observe `auth.sessionStatus` puis lit `profiles.role` :
+non connecté → auth ; rôle `null` → choix du rôle ; opticien sans boutique complète →
+formulaire boutique ; sinon accueil du rôle.
+
+### D5 — WebView try-on
+- `vite build` (base `./`) puis copie de `tryon/dist/` vers
+  `android-app/app/src/main/assets/tryon/` par une tâche Gradle `syncTryonAssets`
+  (dépend de `preBuild`, exécute `npm run build` si `tryon/dist` est plus ancien que
+  `tryon/src`, ou option `-PskipTryonBuild`). Le dossier copié est ignoré par git.
+- `WebViewAssetLoader` → `https://appassets.androidplatform.net/assets/tryon/index.html`
+  (contexte sécurisé exigé par `getUserMedia`).
+- Les .glb distants sont chargés depuis l'URL publique Supabase (bucket `frame-models`
+  public en lecture, CORS `*` côté Supabase) ; les modèles de la bibliothèque restent dans
+  les assets.
+- Taille APK : opencv.js (~10 Mo) + wasm MediaPipe (~20 Mo ×2 variantes SIMD/non-SIMD)
+  → APK ~45–60 Mo, acceptable pour un projet ; à mentionner dans le rapport.
+
+### D6 — Upload d'un modèle numérisé : par l'hôte Kotlin (cf. T5)
+Le web n'embarque pas le SDK Supabase ni de jeton : il transmet le .glb (quelques
+centaines de Ko à ~2 Mo) en base64 via le pont, Kotlin l'envoie dans Storage avec la
+session de l'opticien (les politiques Storage s'appliquent naturellement). Plus simple et
+plus sûr qu'injecter le jeton d'accès dans la page.
+
+### D7 — Rôles figés côté base
+`profiles.role` est `NULL` à la création (trigger sur `auth.users`). Le rôle est fixé par
+la RPC `choose_role(role)` qui n'agit que si `role IS NULL` et refuse `admin` ; un trigger
+`BEFORE UPDATE` interdit toute modification ultérieure de `role` (sauf `service_role`).
+
+### D8 — Paiement
+Interface `PaymentProvider` (Kotlin) + `CashOnDeliveryProvider` et `SimulatedCardProvider`
+(contrôle Luhn, délai, carte de test refusée `4000 0000 0000 0002`). La RPC
+`simulate_card_payment` marque la commande `PAYE` : **assumé comme non sécurisé** (le
+client peut l'appeler lui-même) car c'est une démonstration ; une vraie passerelle
+(Konnect/Flouci) passerait par une Edge Function + webhook signé qui seule peut écrire
+`payment_status`. Bandeau « Démonstration — aucun débit réel » dans l'UI.
+
+### D9 — Données de démo et licences
+Montures 3D disponibles : 3 procédurales + 3 .glb (dont l'origine/licence est à vérifier
+pour le rapport : `aviator-poly-google.glb` = Poly by Google, CC-BY). Les ~20 montures de
+démo réutilisent ces 6 modèles (`library_model_id`) et éventuellement des modèles numérisés.
+Photos : les images de `tryon/test/` proviennent de sites marchands → **ne pas les publier**
+dans la démo ; on utilise les miniatures rendues des modèles 3D (add-frame sait les générer)
+ou des photos libres de droits (Unsplash/Pexels) — à trancher en Phase 1.
+
+## 3. Modèle de données (PostgreSQL / Supabase)
+
+Types énumérés : `user_role (client, opticien, admin)`,
+`frame_shape (rectangulaire, carree, ronde, ovale, aviateur, papillon, wayfarer)`,
+`frame_gender (homme, femme, unisexe, enfant)`,
+`face_shape (ovale, ronde, carree, rectangulaire, coeur, diamant)`,
+`order_status (EN_ATTENTE, CONFIRMEE, PRETE, EXPEDIEE, LIVREE, ANNULEE)`,
+`delivery_mode (RETRAIT, LIVRAISON)`, `payment_method (A_LA_LIVRAISON, CARTE_SIMULEE)`,
+`payment_status (EN_ATTENTE, PAYE, ECHEC)`.
+
+| Table | Colonnes principales | Contraintes / index |
+|---|---|---|
+| `profiles` | `id` PK = `auth.users.id`, `role user_role NULL`, `full_name`, `phone`, `avatar_path`, `created_at` | rôle figé (D7) |
+| `shops` | `id`, `owner_id` UNIQUE → profiles, `name`, `description`, `address`, `city`, `phone`, `lat`, `lng`, `opening_hours`, `logo_path`, `created_at` | `lat ∈ [-90,90]`, `lng ∈ [-180,180]` ; owner doit être opticien (trigger) ; index `city` |
+| `frames` | `id`, `shop_id`, `brand`, `model`, `price numeric(10,3)` (TND, millimes), `stock`, `shape`, `gender`, `material`, `color`, `color_hex`, `lens_width_mm`, `bridge_width_mm`, `temple_length_mm`, `model_path`, `library_model_id`, `thumbnail_path`, `is_active`, `view_count`, `rating_avg`, `rating_count`, `created_at`, `updated_at` | `price > 0`, `stock ≥ 0`, mesures > 0 ; index `(shop_id)`, `(is_active, shape)`, `(brand)`, trigram sur `brand‖model` pour la recherche |
+| `frame_photos` | `id`, `frame_id` (cascade), `path`, `position` | unique `(frame_id, position)` |
+| `face_profiles` | `user_id` PK, `shape`, `confidence ∈ [0,1]`, `measures jsonb`, `created_at` | dernier résultat (upsert) |
+| `favorites` | PK `(user_id, frame_id)`, `created_at` | |
+| `cart_items` | PK `(user_id, frame_id)`, `quantity > 0` | |
+| `orders` | `id`, `client_id`, `shop_id`, `status`, `delivery_mode`, `delivery_address`, `payment_method`, `payment_status`, `total`, `created_at`, `updated_at`, `confirmed_at`, `ready_at`, `shipped_at`, `delivered_at`, `cancelled_at` | adresse obligatoire si LIVRAISON ; index `(client_id, created_at)`, `(shop_id, status)` |
+| `order_items` | PK `(order_id, frame_id)`, `quantity > 0`, `unit_price ≥ 0` | `frame_id ON DELETE RESTRICT` (les montures vendues sont désactivées, pas supprimées) |
+| `reviews` | `id`, `user_id`, `frame_id`, `rating 1..5`, `comment`, `created_at`, `updated_at` | UNIQUE `(user_id, frame_id)` |
+
+Fonctions / triggers (Phase 1) :
+- `handle_new_user()` (trigger `auth.users`) → crée `profiles` (nom issu des métadonnées Google).
+- `choose_role(r)`, `prevent_role_change()`.
+- `place_order(p_delivery_mode, p_address, p_payment_method) returns setof orders` —
+  `SECURITY DEFINER`, `FOR UPDATE` sur les montures, un `orders` par boutique, prix copié,
+  stock décrémenté, panier vidé, le tout dans la transaction de l'appel RPC.
+- `update_order_status(order_id, new_status)` — opticien propriétaire, matrice de transitions :
+  `EN_ATTENTE→CONFIRMEE|ANNULEE`, `CONFIRMEE→PRETE(retrait)|EXPEDIEE(livraison)|ANNULEE`,
+  `PRETE→LIVREE|ANNULEE`, `EXPEDIEE→LIVREE` ; annulation ⇒ stock restitué.
+  `cancel_my_order(order_id)` pour le client (EN_ATTENTE ou CONFIRMEE uniquement).
+- `can_review(frame_id)` utilisé par la politique RLS d'insertion de `reviews`.
+- `refresh_frame_rating()` trigger sur `reviews` → `frames.rating_avg / rating_count`.
+- `increment_frame_view(frame_id)` → popularité / tableau de bord.
+- `recommend_frames(p_user_id, p_limit)` et `similar_frames(p_frame_id, p_limit)`.
+- `shop_dashboard()` → ventes, CA (commandes LIVREE), note moyenne, top vus / vendus.
+
+RLS (résumé) : lecture publique de `shops`, `frames WHERE is_active` (+ ses propres
+montures inactives pour l'opticien), `frame_photos`, `reviews`, `profiles` (nom/avatar
+seulement via une vue `public_profiles`) ; écriture opticien limitée à `shops.owner_id =
+auth.uid()` et aux `frames` de sa boutique ; `favorites`, `cart_items`, `face_profiles` :
+`user_id = auth.uid()` ; `orders` : lecture par le client ou l'opticien de la boutique,
+**aucun INSERT/UPDATE direct** (uniquement via les RPC) ; `reviews` : insert si
+`can_review`, update/delete de son propre avis. Storage : `shop-logos/{shop_id}/…`,
+`frame-photos/{shop_id}/{frame_id}/…`, `frame-models/{shop_id}/{frame_id}/…` — lecture
+publique, écriture si `{shop_id}` appartient à `auth.uid()`.
+
+## 4. Recommandations (esquisse, détaillée en Phase 7)
+
+`score = 0,45·forme + 0,30·préférences + 0,25·qualité`, articles achetés et `stock = 0`
+exclus.
+- **Forme** : table `face_frame_match(face_shape, frame_shape, weight)` — 1 = idéale,
+  0,5 = convient. Ex. : ronde → rectangulaire/carrée/wayfarer (1) ; carrée → ronde/ovale/
+  aviateur (1), papillon (0,5) ; ovale → toutes (0,5 à 1) ; rectangulaire (longue) →
+  aviateur/ronde/wayfarer (1) ; cœur → ovale/ronde/aviateur (1) ; diamant → papillon/ovale (1).
+  Sources à citer dans le rapport (guides d'opticiens) — heuristique assumée.
+- **Préférences** : part des favoris + achats partageant la marque / la couleur, et
+  proximité du prix avec la médiane des prix de ces articles.
+- **Qualité** : moyenne bayésienne `(C·m + Σnotes) / (C + n)` avec `m` = moyenne globale,
+  `C = 5`, normalisée sur [0,1], combinée à `log(1 + ventes + vues/10)` normalisé.
+- **Raisons** : tableau de libellés selon la composante dominante
+  (« Adaptée à votre visage rond », « Dans le style de vos favoris », « Très bien notée »).
+- Sans forme ni historique : seule la qualité compte (meilleures notes + populaires).
+
+## 5. Planning (≈ 3 semaines = 15 jours ouvrés de dev)
+
+| Phase | Contenu | Estimation |
+|---|---|---|
+| 0 | Analyse, architecture, UML | 0,5 j (fait) |
+| 1 | SQL complet + RLS + RPC + seed | 2 j |
+| 2 | Squelette Compose, thème, navigation, auth email + Google, rôle | 2,5 j (Google = risque n°1) |
+| 3 | Opticien : boutique, CRUD articles + photos, add-frame + upload | 2,5 j |
+| 4 | Client : accueil, catalogue/filtres, détail, favoris, essayage WebView | 3 j |
+| 5 | Panier, commande, paiement simulé, statuts | 2 j |
+| 6 | Avis | 0,5 j |
+| 7 | Forme du visage + recommandations | 2 j |
+| 8 | Dashboard, README, captures, nettoyage | 1,5 j |
+| **Total** | | **≈ 16,5 j** + rapport |
+
+C'est **serré** (16,5 j > 15 j, et le rapport en plus). Ordre de coupe si besoin, du moins
+au plus coûteux pour la note :
+1. Classifieur entraîné (déjà optionnel) — abandonné d'office.
+2. Tableau de bord opticien réduit à 3 compteurs (ventes, CA, note) ; « plus vus » abandonné.
+3. « Vous aimerez aussi » = même forme ou même marque, sans score.
+4. Coordonnées GPS saisies à la main (pas de sélection sur carte) — déjà prévu ainsi.
+5. Couleurs multiples par monture / tailles — une seule couleur par article.
+6. En dernier recours : la livraison (garder uniquement le retrait en boutique).
+
+À **ne pas** couper (cœur du sujet) : essayage virtuel, place_order atomique, RLS des avis,
+forme du visage + recommandations expliquées.

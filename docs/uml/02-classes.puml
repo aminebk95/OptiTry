@@ -46,6 +46,7 @@ enum PaymentStatus {
   EN_ATTENTE
   PAYE
   ECHEC
+  REMBOURSE
 }
 enum Gender {
   HOMME
@@ -59,7 +60,7 @@ class Profile {
   role : Role?  <<figé après choix>>
   fullName : String
   phone : String?
-  avatarPath : String?
+  avatarUrl : String?
   createdAt : Instant
 }
 
@@ -96,6 +97,7 @@ class Frame {
   thumbnailPath : String?
   isActive : Boolean
   viewCount : Int
+  salesCount : Int
   ratingAvg : Double  <<trigger>>
   ratingCount : Int  <<trigger>>
 }

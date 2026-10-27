@@ -179,13 +179,13 @@ Types énumérés : `user_role (client, opticien, admin)`,
 `face_shape (ovale, ronde, carree, rectangulaire, coeur, diamant)`,
 `order_status (EN_ATTENTE, CONFIRMEE, PRETE, EXPEDIEE, LIVREE, ANNULEE)`,
 `delivery_mode (RETRAIT, LIVRAISON)`, `payment_method (A_LA_LIVRAISON, CARTE_SIMULEE)`,
-`payment_status (EN_ATTENTE, PAYE, ECHEC)`.
+`payment_status (EN_ATTENTE, PAYE, ECHEC, REMBOURSE)`.
 
 | Table | Colonnes principales | Contraintes / index |
 |---|---|---|
-| `profiles` | `id` PK = `auth.users.id`, `role user_role NULL`, `full_name`, `phone`, `avatar_path`, `created_at` | rôle figé (D7) |
+| `profiles` | `id` PK = `auth.users.id`, `role user_role NULL`, `full_name`, `phone`, `avatar_url` (photo Google ou Storage), `created_at` | rôle figé (D7) |
 | `shops` | `id`, `owner_id` UNIQUE → profiles, `name`, `description`, `address`, `city`, `phone`, `lat`, `lng`, `opening_hours`, `logo_path`, `created_at` | `lat ∈ [-90,90]`, `lng ∈ [-180,180]` ; owner doit être opticien (trigger) ; index `city` |
-| `frames` | `id`, `shop_id`, `brand`, `model`, `price numeric(10,3)` (TND, millimes), `stock`, `shape`, `gender`, `material`, `color`, `color_hex`, `lens_width_mm`, `bridge_width_mm`, `temple_length_mm`, `model_path`, `library_model_id`, `thumbnail_path`, `is_active`, `view_count`, `rating_avg`, `rating_count`, `created_at`, `updated_at` | `price > 0`, `stock ≥ 0`, mesures > 0 ; index `(shop_id)`, `(is_active, shape)`, `(brand)`, trigram sur `brand‖model` pour la recherche |
+| `frames` | `id`, `shop_id`, `brand`, `model`, `price numeric(10,3)` (TND, millimes), `stock`, `shape`, `gender`, `material`, `color`, `color_hex`, `lens_width_mm`, `bridge_width_mm`, `temple_length_mm`, `model_path`, `library_model_id`, `thumbnail_path`, `is_active`, `view_count`, `sales_count`, `rating_avg`, `rating_count`, `created_at`, `updated_at` | `price > 0`, `stock ≥ 0`, mesures > 0 ; index `(shop_id)`, `(is_active, shape)`, `(brand)`, trigram sur `brand‖model` pour la recherche |
 | `frame_photos` | `id`, `frame_id` (cascade), `path`, `position` | unique `(frame_id, position)` |
 | `face_profiles` | `user_id` PK, `shape`, `confidence ∈ [0,1]`, `measures jsonb`, `created_at` | dernier résultat (upsert) |
 | `favorites` | PK `(user_id, frame_id)`, `created_at` | |

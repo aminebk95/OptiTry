@@ -224,3 +224,82 @@ body.embedded #catalog-panel,
 body.embedded #share-btn {
   display: none;
 }
+
+/* ---------------------------------------------------------------------------
+   Mode analyse de la forme du visage (?mode=analyze)
+   --------------------------------------------------------------------------- */
+body.analyze #catalog-panel,
+body.analyze #controls-panel,
+body.analyze #calibration-panel {
+  display: none;
+}
+
+#analysis-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* Ovale de cadrage : le visage doit s'y inscrire. */
+.analysis-guide {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 62vw;
+  max-width: 340px;
+  aspect-ratio: 3 / 4;
+  transform: translate(-50%, -50%);
+  border: 3px dashed rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.2s;
+}
+
+.analysis-guide.ok {
+  border-style: solid;
+  border-color: #3ddc97;
+}
+
+.analysis-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 20px 28px;
+  text-align: center;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+}
+
+.analysis-hint {
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.analysis-tip {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.analysis-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.analysis-progress-bar {
+  height: 100%;
+  width: 0;
+  background: #3ddc97;
+  transition: width 0.15s;
+}
+
+.analysis-measures {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}

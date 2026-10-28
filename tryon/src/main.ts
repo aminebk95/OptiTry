@@ -4,6 +4,7 @@
 // capture, partage) -> pont de communication avec Flutter (Phase 2).
 import { Group, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { assetUrl } from "./asset-url";
+import { runAnalysisMode } from "./face-shape/analysis-page.ts";
 import { CameraError, startFrontCamera } from "./camera";
 import { captureComposite, downloadDataUrl, shareDataUrl } from "./capture";
 import { listCustomFrames, toGlassesConfig } from "./custom-frames";
@@ -99,6 +100,12 @@ function hostFrameConfig(catalog: GlassesConfig[]): GlassesConfig | null {
 }
 
 async function main(): Promise<void> {
+  // ?mode=analyze : analyse de la forme du visage (pas d'essayage).
+  if (pageParams.get("mode") === "analyze") {
+    await runAnalysisMode(videoEl, (msg) => (msg ? showStatus(msg) : hideStatus()));
+    return;
+  }
+
   let catalog: GlassesConfig[] = [];
   try {
     const res = await fetch(assetUrl("demo/catalog.json"));

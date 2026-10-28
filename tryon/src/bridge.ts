@@ -74,6 +74,10 @@ export const emitError = (message: string): void => emit("onError", message);
 export const emitFrameCreated = (info: { id: string; label: string; meta: unknown }): void =>
   emit("onFrameCreated", info);
 
+/** Mode analyse : forme du visage détectée (cf. face-shape/). */
+export const emitFaceShape = (result: { shape: string; confidence: number; measures: unknown }): void =>
+  emit("onFaceShape", result);
+
 /** Demande d'envoi d'une monture générée (cf. add-frame/upload.ts). */
 export interface FrameUploadRequest {
   requestId: string;

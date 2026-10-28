@@ -19,5 +19,5 @@ local.properties
 local.properties
 *.jks
 *.keystore
-# Build du module web tryon/ copié automatiquement (régénéré par Gradle)
+# Ancien emplacement des assets tryon (désormais générés dans app/build/, cf. app/build.gradle.kts)
 app/src/main/assets/tryon/

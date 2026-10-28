@@ -3,6 +3,7 @@
 // Three.js (monture + occlusion) -> rendu -> UI (couleurs, teinte, taille,
 // capture, partage) -> pont de communication avec Flutter (Phase 2).
 import { Group, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { assetUrl } from "./asset-url";
 import { CameraError, startFrontCamera } from "./camera";
 import { captureComposite, downloadDataUrl, shareDataUrl } from "./capture";
 import { listCustomFrames, toGlassesConfig } from "./custom-frames";
@@ -68,8 +69,12 @@ function hideStatus(): void {
 async function main(): Promise<void> {
   let catalog: GlassesConfig[] = [];
   try {
-    const res = await fetch("/demo/catalog.json");
+    const res = await fetch(assetUrl("demo/catalog.json"));
     catalog = await res.json();
+    // Les .glb du catalogue sont notés "/glasses/..." : résolus par rapport à la page.
+    for (const config of catalog) {
+      if (config.modelUrl?.startsWith("/")) config.modelUrl = assetUrl(config.modelUrl);
+    }
   } catch (err) {
     emitError("Impossible de charger le catalogue de démo.");
     showStatus("Erreur de chargement du catalogue");

@@ -308,3 +308,30 @@ préserve l'historique des commandes et les avis.
 `ModelLibrary` (Kotlin) reflète `tryon/public/demo/catalog.json` (mêmes ids). Une monture a
 au plus un modèle : `library_model_id` OU `model_path` (contrainte `frames_one_model_ck`).
 La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du module web.
+
+### D16 — Intégration du module web tryon (Phase 3b)
+- `tryon/` est rapatrié dans ce dépôt par `git subtree` (historique conservé). Les
+  binaires volumineux (modèle MediaPipe, WASM, OpenCV.js, node_modules) restent hors git
+  et sont régénérés par `npm install` + `npm run fetch-model`.
+- Build : tâche Gradle `buildTryon` (`npm run build`, incrémentale : relancée seulement si
+  les sources web changent ; `-PskipTryonBuild` pour réutiliser `dist/`) puis
+  `copyTryonAssets`, branchée comme **dossier d'assets généré** de chaque variante
+  (`androidComponents … addGeneratedSourceDirectory`) : rien n'est copié dans `src/`,
+  et toutes les tâches qui lisent les assets dépendent automatiquement de la copie.
+  Coût : APK debug ≈ 49 Mo (OpenCV.js 10 Mo, runtime WASM MediaPipe, modèles 3D).
+- Chemins web relatifs (`base: './'`, `assetUrl()`) : le build est servi sous
+  `https://appassets.androidplatform.net/assets/tryon/` par `WebViewAssetLoader`
+  (contexte sécurisé HTTPS exigé par `getUserMedia`).
+- Pont : `addJavascriptInterface(TryonJsBridge, "OptiTryAndroid")` ; le web appelle
+  `OptiTryAndroid.postMessage(événement, json)` (une interface Java n'accepte que des types
+  simples). Kotlin répond par `evaluateJavascript`. Repli Flutter / console conservé.
+- Numérisation : `uploadFrame` (web) envoie `.glb` + miniature en base64 via
+  `onFrameUpload` ; Kotlin les envoie dans Storage avec la session de l'opticien
+  (`frame-models/{shop}/{frame}/model-<uuid>.glb`), met à jour `frames.model_path`
+  (et retire `library_model_id`), utilise la miniature comme vignette si l'article n'a pas
+  de photo, puis répond `window.onFrameUploaded({ requestId, ok })`.
+- `<input type="file">` de la page : `WebChromeClient.onShowFileChooser` ouvre le sélecteur
+  Android. Caméra (Phase 4) : `onPermissionRequest` n'accorde la vidéo que si la permission
+  CAMERA de l'application est déjà donnée.
+- Test de bout en bout réalisé sur émulateur (API 35) : détourage OpenCV 2,2 s, génération
+  du .glb (644 Ko) 1 s, envoi 2,7 s.

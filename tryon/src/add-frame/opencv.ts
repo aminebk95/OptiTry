@@ -2,6 +2,7 @@
 // depuis public/vendor (copié par scripts/copy-assets.mjs) : pas de CDN,
 // fonctionne hors ligne et dans les assets Flutter.
 import type { CV } from "./cutout";
+import { assetUrl } from "../asset-url";
 
 declare global {
   interface Window {
@@ -17,9 +18,9 @@ let loading: Promise<{ cv: CV }> | null = null;
 export function loadOpenCv(): Promise<{ cv: CV }> {
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "/vendor/opencv.js";
+    script.src = assetUrl("vendor/opencv.js");
     script.async = true;
-    script.onerror = () => reject(new Error("Impossible de charger /vendor/opencv.js (lancer npm install)."));
+    script.onerror = () => reject(new Error("Impossible de charger vendor/opencv.js (lancer npm install)."));
     script.onload = () => {
       const cv = window.cv;
       if (!cv) return reject(new Error("OpenCV.js chargé mais `cv` absent."));

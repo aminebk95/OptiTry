@@ -6,6 +6,7 @@ import {
   FilesetResolver,
   type FaceLandmarkerResult,
 } from "@mediapipe/tasks-vision";
+import { assetUrl } from "./asset-url";
 
 let landmarker: FaceLandmarker | null = null;
 
@@ -13,7 +14,7 @@ export async function initFaceLandmarker(): Promise<FaceLandmarker> {
   if (landmarker) return landmarker;
 
   const filesetResolver = await FilesetResolver.forVisionTasks(
-    "/models/wasm" // servi localement, pas de CDN
+    assetUrl("models/wasm") // servi localement, pas de CDN
   );
 
   const options = {
@@ -25,14 +26,14 @@ export async function initFaceLandmarker(): Promise<FaceLandmarker> {
 
   try {
     landmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
-      baseOptions: { modelAssetPath: "/models/face_landmarker.task", delegate: "GPU" },
+      baseOptions: { modelAssetPath: assetUrl("models/face_landmarker.task"), delegate: "GPU" },
       ...options,
     });
   } catch (err) {
     // Le délégué GPU échoue sur certains GPU/navigateurs : on retombe sur le CPU.
     console.warn("[face-tracking] délégué GPU indisponible, repli sur CPU.", err);
     landmarker = await FaceLandmarker.createFromOptions(filesetResolver, {
-      baseOptions: { modelAssetPath: "/models/face_landmarker.task", delegate: "CPU" },
+      baseOptions: { modelAssetPath: assetUrl("models/face_landmarker.task"), delegate: "CPU" },
       ...options,
     });
   }

@@ -85,10 +85,21 @@ import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
 @Composable
 fun FrameEditScreen(
     onBack: () -> Unit,
+    onScan: (frameId: String) -> Unit,
+    modelUpdated: Boolean,
+    onModelUpdateHandled: () -> Unit,
     viewModel: FrameEditViewModel = viewModel(factory = FrameEditViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+
+    // Retour de la numérisation : le modèle 3D (et peut-être la vignette) a changé.
+    LaunchedEffect(modelUpdated) {
+        if (modelUpdated) {
+            viewModel.refreshFrame("Modèle 3D numérisé enregistré.")
+            onModelUpdateHandled()
+        }
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -144,7 +155,11 @@ fun FrameEditScreen(
                 )
                 InfoSection(state, viewModel)
                 MeasuresSection(state, viewModel)
-                ModelSection(state, onChooseLibrary = { viewModel.showLibraryDialog(true) })
+                ModelSection(
+                    state,
+                    onChooseLibrary = { viewModel.showLibraryDialog(true) },
+                    onScan = { state.frame?.let { onScan(it.id) } },
+                )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -383,7 +398,7 @@ private fun MeasuresSection(state: FrameEditUiState, viewModel: FrameEditViewMod
 }
 
 @Composable
-private fun ModelSection(state: FrameEditUiState, onChooseLibrary: () -> Unit) {
+private fun ModelSection(state: FrameEditUiState, onChooseLibrary: () -> Unit, onScan: () -> Unit) {
     SectionCard("Modèle 3D (essayage virtuel)") {
         val frame = state.frame
         if (frame == null) {
@@ -433,11 +448,12 @@ private fun ModelSection(state: FrameEditUiState, onChooseLibrary: () -> Unit) {
             Text("Choisir dans la bibliothèque")
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.CameraAlt, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Numériser la vraie monture (bientôt)")
+            Text(if (frame.modelPath != null) "Numériser à nouveau" else "Numériser la vraie monture")
         }
+        HintText("Photo de face de la monture + mesures imprimées sur la branche → modèle 3D sur mesure.")
     }
 }
 

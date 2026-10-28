@@ -31,4 +31,11 @@ interface FrameRepository {
 
     /** Associe un modèle de la bibliothèque (null pour retirer le modèle 3D). */
     suspend fun setLibraryModel(frameId: String, libraryModelId: String?)
+
+    /**
+     * Modèle numérisé (page add-frame) : envoie le .glb dans frame-models et
+     * le lie à l'article (remplace l'éventuel modèle précédent). La miniature
+     * PNG devient la vignette si l'article n'a encore aucune photo.
+     */
+    suspend fun setScannedModel(frame: Frame, glb: ByteArray, thumbnailPng: ByteArray?): Frame
 }

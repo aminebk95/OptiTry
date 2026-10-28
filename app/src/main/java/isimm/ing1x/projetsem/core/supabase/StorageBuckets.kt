@@ -20,8 +20,11 @@ object StorageBuckets {
 
     fun logoPath(shopId: String) = "$shopId/logo-${UUID.randomUUID()}.jpg"
 
-    fun framePhotoPath(shopId: String, frameId: String) =
-        "$shopId/$frameId/${UUID.randomUUID()}.jpg"
+    fun framePhotoPath(shopId: String, frameId: String, extension: String = "jpg") =
+        "$shopId/$frameId/${UUID.randomUUID()}.$extension"
+
+    fun frameModelPath(shopId: String, frameId: String) =
+        "$shopId/$frameId/model-${UUID.randomUUID()}.glb"
 }
 
 /** URL publique d'un fichier (buckets publics en lecture). */

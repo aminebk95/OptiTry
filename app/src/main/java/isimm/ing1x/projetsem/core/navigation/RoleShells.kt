@@ -25,7 +25,10 @@ import androidx.navigation.compose.composable
 import isimm.ing1x.projetsem.core.ui.components.ComingSoonScreen
 import isimm.ing1x.projetsem.feature.account.ui.AccountScreen
 import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import isimm.ing1x.projetsem.feature.frames.ui.edit.FrameEditScreen
+import isimm.ing1x.projetsem.feature.frames.ui.scan.FrameScanScreen
 import isimm.ing1x.projetsem.feature.frames.ui.list.ShopFramesScreen
 import isimm.ing1x.projetsem.feature.shop.ui.ShopEditScreen
 
@@ -88,8 +91,26 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
                 onGoToShop = { navController.navigate(ShopProfileRoute) { launchSingleTop = true } },
             )
         }
-        composable<FrameEditRoute> {
-            FrameEditScreen(onBack = { navController.popBackStack() })
+        composable<FrameEditRoute> { entry ->
+            // Résultat renvoyé par l'écran de numérisation (cf. FrameScanRoute).
+            val modelUpdated by entry.savedStateHandle
+                .getStateFlow(RESULT_MODEL_UPDATED, false)
+                .collectAsStateWithLifecycle()
+            FrameEditScreen(
+                onBack = { navController.popBackStack() },
+                onScan = { id -> navController.navigate(FrameScanRoute(id)) },
+                modelUpdated = modelUpdated,
+                onModelUpdateHandled = { entry.savedStateHandle[RESULT_MODEL_UPDATED] = false },
+            )
+        }
+        composable<FrameScanRoute> {
+            FrameScanScreen(
+                onBack = { navController.popBackStack() },
+                onModelSaved = {
+                    navController.previousBackStackEntry?.savedStateHandle?.set(RESULT_MODEL_UPDATED, true)
+                    navController.popBackStack()
+                },
+            )
         }
         composable<ShopOrdersRoute> {
             ComingSoonScreen("Commandes", "Les commandes reçues et leur suivi.", Icons.AutoMirrored.Outlined.ReceiptLong)

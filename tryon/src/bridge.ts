@@ -1,12 +1,15 @@
-// Pont de communication Flutter <-> Web via flutter_inappwebview.
+// Pont de communication entre l'application hôte et le module web.
 //
-// Flutter -> Web : appelle directement les fonctions globales exposées ici
+// Hôte -> Web : l'hôte appelle directement les fonctions globales exposées ici
 //   (window.loadFrame / window.setColor / window.setLens / window.setSize).
-// Web -> Flutter : utilise window.flutter_inappwebview.callHandler(name, ...)
-//   pour émettre onReady / onFaceDetected / onCapture / onError.
 //
-// En dehors d'une WebView Flutter (test navigateur PC), les émissions
-// retombent simplement sur un console.log pour ne pas planter la démo.
+// Web -> Hôte, selon l'hôte détecté :
+//   - Application Android native (Kotlin) : objet injecté par
+//     WebView.addJavascriptInterface sous le nom `OptiTryAndroid`, méthode
+//     postMessage(événement, json). Une interface Java n'accepte que des types
+//     simples : les arguments sont donc envoyés en une chaîne JSON.
+//   - Flutter (flutter_inappwebview) : window.flutter_inappwebview.callHandler.
+//   - Navigateur PC (développement) : simple console.log.
 
 export type LensTint = "clear" | "dark";
 export type GlassesSize = "standard" | "large";
@@ -25,8 +28,14 @@ export interface TryonEngineHandlers {
   setSize: (size: GlassesSize) => void;
 }
 
+/** Objet injecté par l'application Android (cf. TryonJsBridge.kt). */
+interface AndroidHostBridge {
+  postMessage(event: string, payloadJson: string): void;
+}
+
 declare global {
   interface Window {
+    OptiTryAndroid?: AndroidHostBridge;
     flutter_inappwebview?: {
       callHandler: (name: string, ...args: unknown[]) => Promise<unknown>;
     };
@@ -37,11 +46,18 @@ declare global {
   }
 }
 
-function emit(handlerName: string, ...args: unknown[]): void {
-  if (window.flutter_inappwebview?.callHandler) {
-    window.flutter_inappwebview.callHandler(handlerName, ...args);
+/** Vrai quand la page tourne dans l'application Android OptiTry. */
+export function isAndroidHost(): boolean {
+  return typeof window.OptiTryAndroid?.postMessage === "function";
+}
+
+function emit(handlerName: string, payload?: unknown): void {
+  if (isAndroidHost()) {
+    window.OptiTryAndroid!.postMessage(handlerName, JSON.stringify(payload ?? null));
+  } else if (window.flutter_inappwebview?.callHandler) {
+    window.flutter_inappwebview.callHandler(handlerName, ...(payload === undefined ? [] : [payload]));
   } else {
-    console.log(`[bridge:${handlerName}]`, ...args);
+    console.log(`[bridge:${handlerName}]`, payload);
   }
 }
 
@@ -53,7 +69,17 @@ export const emitError = (message: string): void => emit("onError", message);
 export const emitFrameCreated = (info: { id: string; label: string; meta: unknown }): void =>
   emit("onFrameCreated", info);
 
-/** Branche les fonctions globales appelées par Flutter sur le moteur try-on. */
+/** Demande d'envoi d'une monture générée (cf. add-frame/upload.ts). */
+export interface FrameUploadRequest {
+  requestId: string;
+  label: string;
+  meta: unknown;
+  glbBase64: string;
+  thumbnailBase64: string;
+}
+export const emitFrameUpload = (request: FrameUploadRequest): void => emit("onFrameUpload", request);
+
+/** Branche les fonctions globales appelées par l'hôte sur le moteur try-on. */
 export function registerBridge(handlers: TryonEngineHandlers): void {
   window.loadFrame = (params) => void handlers.loadFrame(params);
   window.setColor = (hexColor) => handlers.setColor(hexColor);

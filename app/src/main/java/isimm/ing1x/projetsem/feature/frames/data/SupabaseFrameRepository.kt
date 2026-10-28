@@ -161,9 +161,29 @@ class SupabaseFrameRepository(private val supabase: SupabaseClient) : FrameRepos
         supabase.from(FRAMES).update(ActiveDto(active)) { filter { eq("id", frameId) } }
     }
 
-    override suspend fun addPhoto(frame: Frame, jpeg: ByteArray): FramePhoto {
-        val path = StorageBuckets.framePhotoPath(frame.shopId, frame.id)
-        photosBucket.upload(path, jpeg) { contentType = ContentType.Image.JPEG }
+    override suspend fun addPhoto(frame: Frame, jpeg: ByteArray): FramePhoto =
+        uploadPhoto(frame, jpeg, "jpg", ContentType.Image.JPEG)
+
+    override suspend fun setScannedModel(frame: Frame, glb: ByteArray, thumbnailPng: ByteArray?): Frame {
+        val modelsBucket = supabase.storage.from(StorageBuckets.FRAME_MODELS)
+        val path = StorageBuckets.frameModelPath(frame.shopId, frame.id)
+        modelsBucket.upload(path, glb) { contentType = ContentType("model", "gltf-binary") }
+
+        supabase.from(FRAMES).update(LibraryModelDto(libraryModelId = null, modelPath = path)) {
+            filter { eq("id", frame.id) }
+        }
+        // Ancien modèle numérisé supprimé (sans bloquer si l'opération échoue).
+        frame.modelPath?.let { old -> runCatchingCancellable { modelsBucket.delete(old) } }
+
+        if (thumbnailPng != null && frame.photos.isEmpty()) {
+            uploadPhoto(frame, thumbnailPng, "png", ContentType.Image.PNG)
+        }
+        return getFrame(frame.id)
+    }
+
+    private suspend fun uploadPhoto(frame: Frame, bytes: ByteArray, extension: String, type: ContentType): FramePhoto {
+        val path = StorageBuckets.framePhotoPath(frame.shopId, frame.id, extension)
+        photosBucket.upload(path, bytes) { contentType = type }
 
         val nextPosition = (photosOf(frame.id).maxOfOrNull { it.position } ?: -1) + 1
         val dto = supabase.from(PHOTOS)

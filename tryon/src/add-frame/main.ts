@@ -605,20 +605,29 @@ tryBtn.addEventListener("click", async () => {
   try {
     await saveCustomFrame({ id, label, createdAt: Date.now(), glb: state.glb, thumbnail: state.thumbnail, meta: state.model.meta });
     emitFrameCreated({ id, label, meta: state.model.meta });
-    location.href = `/?frame=${encodeURIComponent(id)}`;
+    location.href = `./index.html?frame=${encodeURIComponent(id)}`;
   } catch (err) {
     exportInfo.textContent = `Enregistrement local impossible : ${err}`;
   }
 });
 
 uploadBtn.disabled = !UPLOAD_AVAILABLE;
+if (UPLOAD_AVAILABLE) {
+  // Dans l'application : l'envoi lie directement le modèle à l'article.
+  uploadBtn.textContent = "Enregistrer dans l'article";
+  uploadBtn.title = "Envoie le modèle 3D et sa miniature dans votre boutique";
+  uploadBtn.classList.replace("ghost", "primary");
+}
 uploadBtn.addEventListener("click", async () => {
   if (!state.glb || !state.thumbnail || !state.model) return;
+  uploadBtn.disabled = true;
+  exportInfo.textContent = "Envoi en cours…";
   try {
     await uploadFrame({ id: fileBase(), label: frameLabel(), glb: state.glb, thumbnail: state.thumbnail, meta: state.model.meta });
-    exportInfo.textContent = "Envoyé.";
+    exportInfo.textContent = "Modèle enregistré dans l'article.";
   } catch (err) {
     exportInfo.textContent = String(err instanceof Error ? err.message : err);
+    uploadBtn.disabled = false;
   }
 });
 
@@ -626,8 +635,12 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
 
-// Dev : ?photo=/chemin/vers/photo.jpg|.png|.webp (+ &marking=52-18-140&type=metal).
+// Pré-remplissage par l'URL : ?marking=52-18-140&type=metal&label=Marque%20Modèle
+// (l'application Android les fournit depuis l'article en cours de modification).
+// Dev : ?photo=/chemin/vers/photo.jpg|.png|.webp charge une photo de test.
 const params = new URLSearchParams(location.search);
+const labelParam = params.get("label");
+if (labelParam) labelInput.value = labelParam;
 const marking = params.get("marking");
 if (marking) {
   markingInput.value = marking;

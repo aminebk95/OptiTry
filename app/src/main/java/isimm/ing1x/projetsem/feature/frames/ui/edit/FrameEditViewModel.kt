@@ -197,6 +197,16 @@ class FrameEditViewModel(
         }
     }
 
+    /** Recharge l'article (ex. retour de la numérisation) sans toucher au formulaire en cours. */
+    fun refreshFrame(message: String? = null) {
+        val frame = _uiState.value.frame ?: return
+        viewModelScope.launch {
+            runCatchingCancellable { frameRepository.getFrame(frame.id) }
+                .onSuccess { updated -> _uiState.update { it.copy(frame = updated, message = message) } }
+                .onFailure { e -> _uiState.update { it.copy(message = AppError.message(e)) } }
+        }
+    }
+
     fun showDeleteDialog(visible: Boolean) = _uiState.update { it.copy(showDeleteDialog = visible) }
 
     fun dismissDeactivateInstead() = _uiState.update { it.copy(showDeactivateInstead = false) }

@@ -21,6 +21,11 @@ import kotlinx.serialization.Serializable
 @Serializable object ShopProfileRoute
 /** Création (frameId null) ou modification d'un article. */
 @Serializable data class FrameEditRoute(val frameId: String? = null)
+/** Numérisation d'une vraie monture (page web add-frame). */
+@Serializable data class FrameScanRoute(val frameId: String)
+
+/** Clé de résultat : l'écran de numérisation a modifié le modèle 3D de l'article. */
+const val RESULT_MODEL_UPDATED = "model_updated"
 
 // --- Commun
 @Serializable object AccountRoute

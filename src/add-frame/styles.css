@@ -306,6 +306,44 @@ input[type="number"] {
   color: var(--warn);
 }
 
+.url-row {
+  display: flex;
+  gap: 8px;
+}
+
+.url-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #0f1013;
+  color: var(--text);
+  font: inherit;
+}
+
+/* Vue non frontale : bloque la génération (contournable). */
+.alert {
+  border: 1px solid var(--warn);
+  background: rgba(245, 158, 11, 0.1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.alert.hidden {
+  display: none;
+}
+
+.alert p {
+  margin: 0;
+  color: var(--warn);
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;

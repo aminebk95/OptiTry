@@ -33,14 +33,18 @@
         </div>
 
         <label class="file-btn">
-          <input type="file" id="photo-input" accept="image/*" capture="environment" />
-          <span>Prendre / choisir une photo</span>
+          <input type="file" id="photo-input" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" />
+          <span>Prendre / choisir une photo (JPG, PNG, WebP)</span>
         </label>
+        <div class="url-row">
+          <input type="url" id="photo-url" placeholder="ou coller l'URL d'une image fournisseur" autocomplete="off" />
+          <button class="ghost" id="photo-url-btn">Importer</button>
+        </div>
         <p class="file-name" id="photo-name"></p>
 
         <div class="grid">
           <label class="wide">Marquage de la branche
-            <input type="text" id="marking" placeholder="ex. 52□18 140" autocomplete="off" />
+            <input type="text" id="marking" placeholder="ex. 52□18 140 ou 52-18-140" autocomplete="off" />
           </label>
           <label>Largeur verre (mm)<input type="number" id="lens-width" value="52" min="30" max="75" step="0.5" /></label>
           <label>Pont (mm)<input type="number" id="bridge-width" value="18" min="10" max="30" step="0.5" /></label>
@@ -69,6 +73,11 @@
         <label class="check"><input type="checkbox" id="trim-temples" checked /> Retirer les branches qui dépassent au-dessus</label>
         <p class="hint">Trop de fond gardé → monter le seuil. Monture rongée ou verres manquants → le baisser. Monture métal claire qui disparaît → décocher « ombres ».</p>
         <p class="info" id="cutout-info"></p>
+        <p class="warn hidden" id="res-warn"></p>
+        <div class="alert hidden" id="view-warn" role="alert">
+          <p id="view-warn-text"></p>
+          <button class="ghost small" id="view-override-btn">Continuer quand même</button>
+        </div>
         <button class="primary" id="validate-btn">Valider le détourage</button>
       </section>
 

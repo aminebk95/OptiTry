@@ -90,6 +90,24 @@ export interface CutoutResult {
 
 const MAX_PROCESS_SIZE = 1600;
 
+/**
+ * Recadre `box` dans `image` puis le redimensionne d'un facteur `factor` :
+ * bicubique à l'agrandissement (bords nets sur les photos catalogue basse
+ * résolution), INTER_AREA à la réduction.
+ */
+export function cropAndResize(cv: CV, image: RgbaImage, box: Box, factor: number): RgbaImage {
+  const src = cv.matFromImageData(image);
+  const roi = src.roi(new cv.Rect(box.x, box.y, box.w, box.h));
+  const dst = new cv.Mat();
+  const size = new cv.Size(Math.round(box.w * factor), Math.round(box.h * factor));
+  cv.resize(roi, dst, size, 0, 0, factor > 1 ? cv.INTER_CUBIC : cv.INTER_AREA);
+  const out = { data: new Uint8ClampedArray(dst.data), width: dst.cols, height: dst.rows };
+  src.delete();
+  roi.delete();
+  dst.delete();
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // 1. Analyse (une fois par photo)
 // ---------------------------------------------------------------------------
@@ -444,36 +462,49 @@ function detectLenses(
     const core = comp.pixels.filter((i) => distInside[i] >= depth + 0.6 * (maxDist - depth));
     const ref = [0, 1, 2].map((c) => median(core.map((i) => a.smooth[i * 3 + c])));
 
-    const tol = 28;
-    const similar = (k: number) =>
-      !mask[k / 3] ||
-      Math.abs(a.smooth[k] - ref[0]) < tol &&
-      Math.abs(a.smooth[k + 1] - ref[1]) < tol &&
-      Math.abs(a.smooth[k + 2] - ref[2]) < tol;
+    const lensSide = Math.sign(comp.box.x + comp.box.w / 2 - centerX);
     const grown = new Uint8Array(n);
     const queue = new Int32Array(n);
-    let head = 0;
     let tail = 0;
-    for (const i of core) {
-      if (!similar(i * 3)) continue;
-      grown[i] = 1;
-      queue[tail++] = i;
-    }
-    let touchesContour = 0;
-    while (head < tail) {
-      const i = queue[head++];
-      if (distInside[i] < 2) touchesContour++;
-      const x = i % w;
-      const nbs = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
-      for (const j of nbs) {
-        if (j < 0 || j >= n || grown[j] || !silhouette[j] || !similar(j * 3)) continue;
-        grown[j] = 1;
-        queue[tail++] = j;
+    /** Croissance avec une tolérance de couleur donnée ; false si elle fuit. */
+    const grow = (tol: number): boolean => {
+      const similar = (k: number) =>
+        !mask[k / 3] ||
+        (Math.abs(a.smooth[k] - ref[0]) < tol &&
+          Math.abs(a.smooth[k + 1] - ref[1]) < tol &&
+          Math.abs(a.smooth[k + 2] - ref[2]) < tol);
+      grown.fill(0);
+      let head = 0;
+      tail = 0;
+      for (const i of core) {
+        if (!similar(i * 3)) continue;
+        grown[i] = 1;
+        queue[tail++] = i;
       }
-    }
+      // Fuite = la croissance a envahi la monture (verre teinté de couleur
+      // proche) : elle approche le contour extérieur (marge de 4 px pour le
+      // liseré anti-aliasé, d'une autre couleur, qu'elle n'atteint jamais) ou
+      // franchit l'axe du pont (un verre ne passe jamais de l'autre côté).
+      let touchesContour = 0;
+      while (head < tail) {
+        const i = queue[head++];
+        if (distInside[i] < 4) touchesContour++;
+        const x = i % w;
+        if (Math.sign(x - centerX) === -lensSide) return false;
+        const nbs = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
+        for (const j of nbs) {
+          if (j < 0 || j >= n || grown[j] || !silhouette[j] || !similar(j * 3)) continue;
+          grown[j] = 1;
+          queue[tail++] = j;
+        }
+      }
+      return tail > 0 && touchesContour <= 0.005 * tail;
+    };
 
+    // Tolérance large d'abord (dégradés, reflets) ; si ça fuit, on resserre :
+    // un verre teinté proche de la monture s'en distingue souvent de peu.
     let region: Uint8Array;
-    const colorBounded = tail > 0 && touchesContour <= 0.005 * tail;
+    const colorBounded = [28, 14, 8].some(grow);
     if (colorBounded) {
       region = new Uint8Array(n);
       for (let i = 0; i < n; i++) region[i] = grown[i] ? 255 : 0;
@@ -483,10 +514,19 @@ function detectLenses(
       const closeSize = metal ? 5 : Math.round(0.05 * frameBox.w) | 1;
       const roi = boxOf(Array.from(queue.subarray(0, tail)), w);
       region = fillHoles(cv, morph(cv, region, w, h, cv.MORPH_CLOSE, closeSize, roi), w, h);
+      // Acétate : branches LARGES vues à travers (lunettes connectées, grosses
+      // branches) qui coupent un coin entier du verre -> contour du cercle
+      // par lancer de rayons (cf. lensOutlineByRays).
+      if (!metal) {
+        const outline = lensOutlineByRays(cv, mask, silhouette, core, w, h, centerX, lensSide);
+        for (let i = 0; i < n; i++) if (outline[i] && silhouette[i]) region[i] = 255;
+      }
     } else {
       region = new Uint8Array(n);
       for (const i of comp.pixels) region[i] = 255;
-      region = morph(cv, region, w, h, cv.MORPH_DILATE, Math.round(depth * 0.75) * 2 + 1);
+      // Zone profonde = verre rétréci de (5 mm − épaisseur du cercle) : on
+      // la regonfle beaucoup pour un fin cercle métal, à peine pour l'acétate.
+      region = morph(cv, region, w, h, cv.MORPH_DILATE, Math.round(depth * (metal ? 0.7 : 0.1)) * 2 + 1);
     }
 
     const pixels: number[] = [];
@@ -506,6 +546,82 @@ function detectLenses(
     lenses.push({ id, pixels, box: boxOf(pixels, w), meanDiff, alpha: lensAlpha, colorBounded });
   }
   return lenses;
+}
+
+/**
+ * Contour intérieur du cercle d'un verre, par 360 rayons partant du centre
+ * du verre. Sur chaque rayon, le cercle est la DERNIÈRE zone de monture
+ * avant de sortir de la silhouette (ou d'atteindre l'axe du pont) : ce qui
+ * est sombre avant — une branche vue à travers le verre — est dans le verre.
+ * Là où la branche touche le cercle (pas de fond entre les deux), le rayon
+ * s'arrête trop tôt : ces creux, étroits en angle, sont comblés par la
+ * médiane glissante des rayons voisins (±22°).
+ */
+function lensOutlineByRays(
+  cv: CV,
+  mask: Uint8Array,
+  silhouette: Uint8Array,
+  core: number[],
+  w: number,
+  h: number,
+  centerX: number,
+  lensSide: number
+): Uint8Array {
+  let cx = 0;
+  let cy = 0;
+  for (const i of core) {
+    cx += i % w;
+    cy += Math.floor(i / w);
+  }
+  cx /= core.length;
+  cy /= core.length;
+
+  const RAYS = 360;
+  const radii = new Array<number>(RAYS);
+  for (let k = 0; k < RAYS; k++) {
+    const angle = (k / RAYS) * 2 * Math.PI;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    let lastDarkStart = -1;
+    let inDark = false;
+    let r = 0;
+    for (; ; r++) {
+      const x = Math.round(cx + dx * r);
+      const y = Math.round(cy + dy * r);
+      if (x < 0 || y < 0 || x >= w || y >= h) break;
+      if (Math.sign(x - centerX) === -lensSide) break;
+      const i = y * w + x;
+      if (!silhouette[i]) break;
+      if (mask[i] && !inDark) lastDarkStart = r;
+      inDark = Boolean(mask[i]);
+    }
+    radii[k] = lastDarkStart >= 0 ? lastDarkStart : r;
+  }
+
+  const WINDOW = 22;
+  const points: number[] = [];
+  for (let k = 0; k < RAYS; k++) {
+    const around: number[] = [];
+    for (let d = -WINDOW; d <= WINDOW; d++) around.push(radii[(k + d + RAYS) % RAYS]);
+    // Seuls les vrais creux (attache d'une branche : des dizaines de px)
+    // sont comblés ; sur un verre carré, les côtés sont naturellement plus
+    // proches du centre que les coins voisins et ne doivent pas bouger.
+    const m = median(around);
+    const r = m - radii[k] > 0.04 * m ? m : radii[k];
+    const angle = (k / RAYS) * 2 * Math.PI;
+    points.push(Math.round(cx + Math.cos(angle) * r), Math.round(cy + Math.sin(angle) * r));
+  }
+
+  const out = new cv.Mat(h, w, cv.CV_8UC1, new cv.Scalar(0));
+  const poly = cv.matFromArray(RAYS, 1, cv.CV_32SC2, points);
+  const polys = new cv.MatVector();
+  polys.push_back(poly);
+  cv.fillPoly(out, polys, new cv.Scalar(255));
+  const result = new Uint8Array(out.data);
+  out.delete();
+  poly.delete();
+  polys.delete();
+  return result;
 }
 
 /** Pont : centre vertical de la monture dans une bande centrale étroite.
@@ -701,9 +817,8 @@ function keepMainComponents(cv: CV, arr: Uint8Array, w: number, h: number): Uint
  * Branches visibles AU-DESSUS de la face avant (photo prise un peu d'en
  * haut) : elles forment des « cornes » sur le profil supérieur, près des
  * extrémités. Pour chaque moitié, on ajuste une parabole sur le haut de la
- * monture (moindres carrés, en rejetant itérativement les points qui
- * dépassent vers le haut), puis on efface, sur les 30 % extérieurs de la
- * largeur seulement, ce qui dépasse nettement de cette parabole.
+ * monture (moindres carrés robustes), puis on efface, sur les 30 % extérieurs
+ * de la largeur seulement, ce qui dépasse nettement (> 2 × tolérance) au-dessus.
  */
 function trimTemplesAboveFront(mask: Uint8Array, w: number, h: number): void {
   const box = boundingBox(mask, w, h);
@@ -732,15 +847,24 @@ function trimTemplesAboveFront(mask: Uint8Array, w: number, h: number): void {
       }
     }
     if (us.length < 10) continue;
+    // Rejet SYMÉTRIQUE et robuste (médiane des écarts) : le haut du cercle,
+    // majoritaire, porte l'ajustement ; les cornes (au-dessus) comme les
+    // charnières plus basses (montures carrées) en sont exclues. Un rejet
+    // des seuls points hauts ferait glisser la parabole vers le bas, et on
+    // raserait le haut des cercles.
     let keep = us.map(() => true);
     let k = [0, 0, 0];
+    const fitAt = (u: number) => k[0] + k[1] * u + k[2] * u * u;
     for (let iter = 0; iter < 6; iter++) {
       k = polyfit2(us, ys, keep);
-      keep = us.map((u, j) => k[0] + k[1] * u + k[2] * u * u - ys[j] < tol);
+      const res = us.map((u, j) => ys[j] - fitAt(u));
+      const mad = median(res.filter((_, j) => keep[j]).map(Math.abs));
+      const limit = Math.max(tol, 3 * 1.4826 * mad);
+      keep = res.map((r) => Math.abs(r) < limit);
     }
     for (let u = 0; u <= 0.6; u += 0.5 / half) {
       const col = box.x + toCol(u);
-      const limit = Math.floor(k[0] + k[1] * u + k[2] * u * u - tol);
+      const limit = Math.floor(fitAt(u) - 2 * tol);
       for (let y = box.y; y < limit; y++) mask[y * w + col] = 0;
     }
   }

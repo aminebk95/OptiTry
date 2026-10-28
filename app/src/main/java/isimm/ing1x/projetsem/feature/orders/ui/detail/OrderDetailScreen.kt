@@ -59,6 +59,14 @@ import isimm.ing1x.projetsem.feature.orders.domain.model.DeliveryMode
 import isimm.ing1x.projetsem.feature.orders.domain.model.Order
 import isimm.ing1x.projetsem.feature.orders.domain.model.OrderStatus
 import isimm.ing1x.projetsem.feature.orders.domain.payment.CardValidator
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.RateReview
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import isimm.ing1x.projetsem.feature.orders.domain.model.OrderItem
+import isimm.ing1x.projetsem.feature.reviews.ui.ReviewEditorSheet
+import kotlinx.coroutines.launch
 import isimm.ing1x.projetsem.feature.orders.ui.components.ArticleRow
 import isimm.ing1x.projetsem.feature.orders.ui.components.CardNumberTransformation
 import isimm.ing1x.projetsem.feature.orders.ui.components.DemoPaymentBanner
@@ -75,6 +83,7 @@ fun OrderDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val asShop = viewModel.asShop
 
     LaunchedEffect(state.message) {
@@ -82,6 +91,20 @@ fun OrderDetailScreen(
             snackbar.showSnackbar(it)
             viewModel.messageShown()
         }
+    }
+
+    // Article dont l'avis est en cours de saisie (commande livrée).
+    var reviewing by remember { mutableStateOf<OrderItem?>(null) }
+    reviewing?.let { item ->
+        ReviewEditorSheet(
+            frameId = item.frameId,
+            frameName = item.displayName,
+            onDismiss = { reviewing = null },
+            onDone = { message ->
+                reviewing = null
+                scope.launch { snackbar.showSnackbar(message) }
+            },
+        )
     }
 
     val order = state.order
@@ -119,6 +142,14 @@ fun OrderDetailScreen(
                             shape = item.shape,
                             thumbnailUrl = item.thumbnailUrl,
                         ) { Text(formatPrice(item.lineTotal), style = MaterialTheme.typography.bodyMedium) }
+                        // Commande reçue : le client peut noter chaque article.
+                        if (!asShop && order.status == OrderStatus.LIVREE) {
+                            TextButton(onClick = { reviewing = item }, modifier = Modifier.padding(start = 60.dp)) {
+                                Icon(Icons.Outlined.RateReview, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Noter / modifier mon avis")
+                            }
+                        }
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Row {

@@ -76,7 +76,13 @@ import isimm.ing1x.projetsem.feature.catalog.ui.components.SectionHeader
 import isimm.ing1x.projetsem.feature.catalog.ui.components.ShopLogo
 import isimm.ing1x.projetsem.feature.frames.domain.model.Frame
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
-import isimm.ing1x.projetsem.feature.reviews.domain.model.Review
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import isimm.ing1x.projetsem.feature.reviews.domain.model.RatingBreakdown
+import isimm.ing1x.projetsem.feature.reviews.ui.RatingBreakdownView
+import isimm.ing1x.projetsem.feature.reviews.ui.ReviewEditorSheet
+import isimm.ing1x.projetsem.feature.reviews.ui.ReviewItem
 import isimm.ing1x.projetsem.feature.shop.domain.model.Shop
 
 /** Fiche d'un article côté client, avec le bouton « Essayer ». */
@@ -99,6 +105,20 @@ fun FrameDetailScreen(
             viewModel.messageShown()
         }
     }
+    var showReviewSheet by rememberSaveable { mutableStateOf(false) }
+    val reviewed = state.detail
+    if (showReviewSheet && reviewed != null) {
+        ReviewEditorSheet(
+            frameId = reviewed.frame.id,
+            frameName = reviewed.frame.displayName,
+            onDismiss = { showReviewSheet = false },
+            onDone = { message ->
+                showReviewSheet = false
+                viewModel.onReviewChanged(message)
+            },
+        )
+    }
+
     LaunchedEffect(state.addedToCart) {
         if (!state.addedToCart) return@LaunchedEffect
         val result = snackbar.showSnackbar("Ajouté au panier", actionLabel = "Voir le panier", duration = SnackbarDuration.Short)
@@ -154,7 +174,13 @@ fun FrameDetailScreen(
                         Text(it, style = MaterialTheme.typography.bodyMedium)
                     }
                     ShopCard(detail.shop)
-                    ReviewsSection(detail)
+                    ReviewsSection(
+                        detail = detail,
+                        canReview = state.canReview,
+                        hasMyReview = state.hasMyReview,
+                        currentUserId = state.currentUserId,
+                        onWriteReview = { showReviewSheet = true },
+                    )
                 }
                 if (state.similar.isNotEmpty()) {
                     SectionHeader("Dans le même style", modifier = Modifier.padding(horizontal = 16.dp))
@@ -300,41 +326,40 @@ private fun ShopCard(shop: Shop) {
 }
 
 @Composable
-private fun ReviewsSection(detail: FrameDetail) {
+private fun ReviewsSection(
+    detail: FrameDetail,
+    canReview: Boolean,
+    hasMyReview: Boolean,
+    currentUserId: String?,
+    onWriteReview: () -> Unit,
+) {
     Column {
         Text("Avis clients (${detail.frame.ratingCount})", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
-        if (detail.reviews.isEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.RateReview, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (detail.reviews.isNotEmpty()) {
+            RatingBreakdownView(RatingBreakdown.of(detail.reviews.map { it.rating }))
+            Spacer(Modifier.height(12.dp))
+        }
+        // Proposé seulement au client qui a reçu l'article (règle imposée par la base).
+        if (canReview) {
+            OutlinedButton(onClick = onWriteReview, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.RateReview, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    "Pas encore d'avis. Les clients qui ont reçu cette monture peuvent la noter.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(if (hasMyReview) "Modifier mon avis" else "Noter cette monture")
             }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (detail.reviews.isEmpty()) {
+            Text(
+                "Pas encore d'avis. Les clients qui ont reçu cette monture peuvent la noter.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             detail.reviews.forEachIndexed { index, review ->
                 if (index > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                ReviewItem(review)
+                ReviewItem(review, isMine = review.userId == currentUserId)
             }
-        }
-    }
-}
-
-@Composable
-private fun ReviewItem(review: Review) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RatingStars(review.rating.toDouble(), starSize = 14.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(review.authorName, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            Text(formatDate(review.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        review.comment?.takeIf { it.isNotBlank() }?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

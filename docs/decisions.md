@@ -384,3 +384,24 @@ La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du 
   les actions valides ; la base reste l'autorité (`update_order_status`).
 - Une requête par écran : commande + boutique + client (RLS : l'opticien voit le nom et le
   téléphone de ses clients) + articles (`order_items(frames(...))`).
+
+## 10. Phase 6 — avis
+
+### D20 — Avis vérifiés
+- Règle « noter seulement un article **reçu** » : imposée par la base (politique RLS
+  d'insertion appelant `can_review`). L'application interroge `can_review` pour n'afficher
+  le bouton « Noter » qu'aux clients concernés, et traduit un éventuel refus RLS en message
+  clair (« vous pourrez noter cet article une fois votre commande livrée »).
+- Un avis par client et par article (contrainte UNIQUE) : la saisie crée l'avis s'il
+  n'existe pas, sinon le modifie (UPDATE limité à `rating` et `comment` par les droits
+  par colonne) ; suppression possible.
+- Note moyenne et nombre d'avis tenus à jour par le trigger `refresh_frame_rating`
+  (vérifié : 5,00 / 1 avis après publication).
+- Invitation à noter : `frames_to_review()` (articles livrés non notés) affichée sur
+  l'accueil client ; bouton « Noter » aussi sur chaque article d'une commande livrée.
+- Saisie réutilisable (`ReviewEditorSheet`) avec son propre ViewModel : un seul code pour
+  les trois points d'entrée (fiche, accueil, commande).
+- Opticien : « Avis reçus » (jointure interne `frames!inner` filtrée sur sa boutique),
+  note moyenne et répartition par étoiles ; ce contenu rejoindra le tableau de bord (Phase 8).
+- Données de démo : `updated_at = created_at` pour les avis du seed (sinon tous étaient
+  affichés « modifié »).

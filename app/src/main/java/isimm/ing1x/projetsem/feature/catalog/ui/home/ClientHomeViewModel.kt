@@ -16,6 +16,7 @@ import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
 import isimm.ing1x.projetsem.feature.catalog.domain.model.RecommendedFrame
 import isimm.ing1x.projetsem.feature.catalog.domain.model.SortOption
 import isimm.ing1x.projetsem.feature.faceshape.domain.FaceProfileRepository
+import isimm.ing1x.projetsem.feature.reviews.domain.ReviewRepository
 import isimm.ing1x.projetsem.feature.faceshape.domain.model.FaceShape
 import isimm.ing1x.projetsem.feature.shop.domain.model.Shop
 import kotlinx.coroutines.async
@@ -34,6 +35,8 @@ data class ClientHomeUiState(
     val recommendations: List<RecommendedFrame> = emptyList(),
     val newest: List<FrameCard> = emptyList(),
     val shops: List<Shop> = emptyList(),
+    /** Articles livrés pas encore notés : invitation à laisser un avis. */
+    val toReview: List<FrameCard> = emptyList(),
     val message: String? = null,
 )
 
@@ -42,6 +45,7 @@ class ClientHomeViewModel(
     private val catalogRepository: CatalogRepository,
     private val favoritesRepository: FavoritesRepository,
     private val faceProfileRepository: FaceProfileRepository,
+    private val reviewRepository: ReviewRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ClientHomeUiState())
@@ -61,6 +65,7 @@ class ClientHomeViewModel(
             val recos = async { runCatchingCancellable { userId?.let { catalogRepository.recommendations(it, 10) }.orEmpty() } }
             val newest = async { runCatchingCancellable { catalogRepository.search(CatalogFilters(sort = SortOption.NEWEST), limit = 10) } }
             val shops = async { runCatchingCancellable { catalogRepository.shops() } }
+            val toReview = async { runCatchingCancellable { reviewRepository.framesToReview() } }
             val face = async { runCatchingCancellable { userId?.let { faceProfileRepository.myFaceShape(it) } } }
             launch { runCatchingCancellable { favoritesRepository.refresh() } }
 
@@ -75,6 +80,7 @@ class ClientHomeViewModel(
                     newest = newest.await().getOrDefault(emptyList()),
                     shops = shops.await().getOrDefault(emptyList()),
                     faceShape = face.await().getOrNull(),
+                    toReview = toReview.await().getOrDefault(emptyList()),
                 )
             }
         }
@@ -87,13 +93,25 @@ class ClientHomeViewModel(
         }
     }
 
+    /** Avis publié depuis l'invitation : message et liste « À noter » rechargée. */
+    fun onReviewChanged(message: String) {
+        _uiState.update { it.copy(message = message) }
+        load(isRefresh = true)
+    }
+
     fun messageShown() = _uiState.update { it.copy(message = null) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = appContainer()
-                ClientHomeViewModel(c.authRepository, c.catalogRepository, c.favoritesRepository, c.faceProfileRepository)
+                ClientHomeViewModel(
+                    c.authRepository,
+                    c.catalogRepository,
+                    c.favoritesRepository,
+                    c.faceProfileRepository,
+                    c.reviewRepository,
+                )
             }
         }
     }

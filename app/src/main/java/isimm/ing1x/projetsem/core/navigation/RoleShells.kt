@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import isimm.ing1x.projetsem.OptiTryApp
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
 import isimm.ing1x.projetsem.feature.cart.ui.CartScreen
+import isimm.ing1x.projetsem.feature.reviews.ui.ShopReviewsScreen
 import isimm.ing1x.projetsem.feature.orders.ui.checkout.CheckoutScreen
 import isimm.ing1x.projetsem.feature.orders.ui.detail.OrderDetailScreen
 import isimm.ing1x.projetsem.feature.orders.ui.list.OrdersListScreen
@@ -149,9 +150,8 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
     // de la boutique réinitialiserait la navigation.
     val startDestination = remember { if (hasShop) DashboardRoute else ShopProfileRoute }
     TabsScaffold(tabs = opticienTabs, startDestination = startDestination) { navController ->
-        composable<DashboardRoute> {
-            ComingSoonScreen("Tableau de bord", "Ventes, chiffre d'affaires et avis.", Icons.Outlined.Dashboard)
-        }
+        // Accueil opticien : avis reçus (les statistiques s'y ajoutent en Phase 8).
+        composable<DashboardRoute> { ShopReviewsScreen() }
         composable<ShopFramesRoute> {
             ShopFramesScreen(
                 onAddFrame = { navController.navigate(FrameEditRoute()) },

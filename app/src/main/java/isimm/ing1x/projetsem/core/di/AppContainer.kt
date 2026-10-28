@@ -18,6 +18,8 @@ import isimm.ing1x.projetsem.feature.orders.data.payment.SimulatedCardProvider
 import isimm.ing1x.projetsem.feature.orders.domain.OrderRepository
 import isimm.ing1x.projetsem.feature.orders.domain.model.PaymentMethod
 import isimm.ing1x.projetsem.feature.orders.domain.payment.PaymentProvider
+import isimm.ing1x.projetsem.feature.reviews.data.SupabaseReviewRepository
+import isimm.ing1x.projetsem.feature.reviews.domain.ReviewRepository
 import isimm.ing1x.projetsem.feature.catalog.data.SupabaseCatalogRepository
 import isimm.ing1x.projetsem.feature.catalog.data.SupabaseFavoritesRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
@@ -68,6 +70,8 @@ class AppContainer(context: Context) {
     val cartRepository: CartRepository by lazy { SupabaseCartRepository(supabase) }
 
     val orderRepository: OrderRepository by lazy { SupabaseOrderRepository(supabase) }
+
+    val reviewRepository: ReviewRepository by lazy { SupabaseReviewRepository(supabase) }
 
     /** Moyens de paiement disponibles (point d'extension : ajouter Konnect, Flouci…). */
     val paymentProviders: Map<PaymentMethod, PaymentProvider> by lazy {

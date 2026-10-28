@@ -192,7 +192,9 @@ update public.frames f
 -- -----------------------------------------------------------------------------
 -- 6. Avis (uniquement sur des achats LIVRÉS ; le trigger met à jour les notes)
 -- -----------------------------------------------------------------------------
-insert into public.reviews (user_id, frame_id, rating, comment, created_at) values
+insert into public.reviews (user_id, frame_id, rating, comment, created_at, updated_at)
+select v.u::uuid, v.f::uuid, v.r, v.c, v.d, v.d   -- updated_at = created_at : avis jamais modifiés
+from (values
   ('c0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', 5, 'Très confortables, et le rendu de l''essayage virtuel était fidèle.', now() - interval '35 days'),
   ('c0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000004', 4, 'Légères et élégantes.',                                                 now() - interval '35 days'),
   ('c0000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000012', 4, null,                                                                     now() - interval '10 days'),
@@ -200,7 +202,8 @@ insert into public.reviews (user_id, frame_id, rating, comment, created_at) valu
   ('c0000000-0000-4000-8000-000000000002', 'f0000000-0000-4000-8000-000000000012', 3, 'Correctes, mais un peu larges pour moi.',                               now() - interval '25 days'),
   ('c0000000-0000-4000-8000-000000000003', 'f0000000-0000-4000-8000-000000000008', 5, 'Je les adore, la couleur est magnifique.',                              now() - interval '15 days'),
   ('c0000000-0000-4000-8000-000000000004', 'f0000000-0000-4000-8000-000000000003', 5, 'Superbe aviateur, finition au top.',                                    now() - interval '20 days'),
-  ('c0000000-0000-4000-8000-000000000004', 'f0000000-0000-4000-8000-000000000005', 4, 'Bon rapport qualité/prix.',                                             now() - interval '20 days');
+  ('c0000000-0000-4000-8000-000000000004', 'f0000000-0000-4000-8000-000000000005', 4, 'Bon rapport qualité/prix.',                                             now() - interval '20 days')
+) as v(u, f, r, c, d);
 
 -- -----------------------------------------------------------------------------
 -- 7. Favoris et paniers

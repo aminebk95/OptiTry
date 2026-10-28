@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -47,6 +48,14 @@ import isimm.ing1x.projetsem.feature.catalog.ui.components.FrameCardView
 import isimm.ing1x.projetsem.feature.catalog.ui.components.SectionHeader
 import isimm.ing1x.projetsem.feature.catalog.ui.components.ShopLogo
 import isimm.ing1x.projetsem.feature.faceshape.domain.model.FaceShape
+import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
+import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
+import isimm.ing1x.projetsem.feature.reviews.ui.ReviewEditorSheet
+import androidx.compose.material.icons.outlined.RateReview
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 
 /** Accueil client : recommandations expliquées, nouveautés, boutiques. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +77,20 @@ fun ClientHomeScreen(
             snackbar.showSnackbar(it)
             viewModel.messageShown()
         }
+    }
+
+    // Article dont l'avis est en cours de saisie (feuille ouverte).
+    var reviewing by remember { mutableStateOf<FrameCard?>(null) }
+    reviewing?.let { card ->
+        ReviewEditorSheet(
+            frameId = card.id,
+            frameName = card.displayName,
+            onDismiss = { reviewing = null },
+            onDone = { message ->
+                reviewing = null
+                viewModel.onReviewChanged(message)
+            },
+        )
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
@@ -99,6 +122,15 @@ fun ClientHomeScreen(
                         }
                     }
                     item { SearchShortcut(onOpenCatalog, Modifier.padding(horizontal = 16.dp)) }
+                    if (state.toReview.isNotEmpty()) {
+                        item {
+                            ToReviewCard(
+                                frames = state.toReview,
+                                onReview = { reviewing = it },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                    }
                     item { FaceShapeCard(state.faceShape, onAnalyzeFace, Modifier.padding(horizontal = 16.dp)) }
 
                     if (state.recommendations.isNotEmpty()) {
@@ -168,6 +200,39 @@ fun ClientHomeScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** Invitation à noter les articles reçus (après livraison). */
+@Composable
+private fun ToReviewCard(frames: List<FrameCard>, onReview: (FrameCard) -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.RateReview, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (frames.size == 1) "Votre avis compte !" else "Notez vos ${frames.size} derniers achats",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Text(
+                "Vous avez reçu ces montures : aidez les autres clients en les notant.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            frames.forEach { card ->
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FrameThumbnail(card.thumbnailUrl, card.shape, card.displayName, Modifier.size(48.dp).clip(MaterialTheme.shapes.small))
+                    Spacer(Modifier.width(12.dp))
+                    Text(card.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Button(onClick = { onReview(card) }) { Text("Noter") }
                 }
             }
         }

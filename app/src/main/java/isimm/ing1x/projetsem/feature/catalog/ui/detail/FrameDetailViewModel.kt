@@ -11,7 +11,9 @@ import isimm.ing1x.projetsem.core.di.appContainer
 import isimm.ing1x.projetsem.core.navigation.FrameDetailRoute
 import isimm.ing1x.projetsem.core.util.AppError
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
+import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
 import isimm.ing1x.projetsem.feature.cart.domain.CartRepository
+import isimm.ing1x.projetsem.feature.reviews.domain.ReviewRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameDetail
@@ -30,14 +32,23 @@ data class FrameDetailUiState(
     val isAddingToCart: Boolean = false,
     /** Ajout réussi : message avec l'action « Voir le panier ». */
     val addedToCart: Boolean = false,
+    /** Le client a reçu cet article : il peut le noter (vérifié aussi par la base). */
+    val canReview: Boolean = false,
+    /** Identifiant du client connecté (pour reconnaître son propre avis). */
+    val currentUserId: String? = null,
     val message: String? = null,
-)
+) {
+    val hasMyReview: Boolean
+        get() = currentUserId != null && detail?.reviews?.any { it.userId == currentUserId } == true
+}
 
 class FrameDetailViewModel(
     private val frameId: String,
     private val catalogRepository: CatalogRepository,
     private val favoritesRepository: FavoritesRepository,
     private val cartRepository: CartRepository,
+    private val reviewRepository: ReviewRepository,
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FrameDetailUiState())
@@ -57,10 +68,18 @@ class FrameDetailViewModel(
             runCatchingCancellable { catalogRepository.detail(frameId) }
                 .onSuccess { detail -> _uiState.update { it.copy(isLoading = false, detail = detail) } }
                 .onFailure { e -> _uiState.update { it.copy(isLoading = false, error = AppError.message(e)) } }
-            // Section secondaire : son échec ne bloque pas la fiche.
+            // Sections secondaires : leur échec ne bloque pas la fiche.
+            runCatchingCancellable { reviewRepository.canReview(frameId) }
+                .onSuccess { can -> _uiState.update { it.copy(canReview = can, currentUserId = authRepository.currentUserId()) } }
             runCatchingCancellable { catalogRepository.similar(frameId, 8) }
                 .onSuccess { list -> _uiState.update { it.copy(similar = list) } }
         }
+    }
+
+    /** Avis publié / modifié / supprimé : message, puis note moyenne rechargée. */
+    fun onReviewChanged(message: String) {
+        _uiState.update { it.copy(message = message) }
+        load()
     }
 
     fun toggleFavorite(id: String = frameId) {
@@ -89,7 +108,14 @@ class FrameDetailViewModel(
             initializer {
                 val route = createSavedStateHandle().toRoute<FrameDetailRoute>()
                 val c = appContainer()
-                FrameDetailViewModel(route.frameId, c.catalogRepository, c.favoritesRepository, c.cartRepository)
+                FrameDetailViewModel(
+                    route.frameId,
+                    c.catalogRepository,
+                    c.favoritesRepository,
+                    c.cartRepository,
+                    c.reviewRepository,
+                    c.authRepository,
+                )
             }
         }
     }

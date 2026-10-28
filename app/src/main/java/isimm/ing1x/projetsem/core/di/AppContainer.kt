@@ -3,12 +3,19 @@ package isimm.ing1x.projetsem.core.di
 import android.content.Context
 import isimm.ing1x.projetsem.BuildConfig
 import isimm.ing1x.projetsem.core.supabase.SupabaseProvider
+import isimm.ing1x.projetsem.core.util.GallerySaver
 import isimm.ing1x.projetsem.core.util.ImageCompressor
 import isimm.ing1x.projetsem.feature.auth.data.GoogleSignInHelper
 import isimm.ing1x.projetsem.feature.auth.data.SupabaseAuthRepository
 import isimm.ing1x.projetsem.feature.auth.data.SupabaseProfileRepository
 import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
 import isimm.ing1x.projetsem.feature.auth.domain.ProfileRepository
+import isimm.ing1x.projetsem.feature.catalog.data.SupabaseCatalogRepository
+import isimm.ing1x.projetsem.feature.catalog.data.SupabaseFavoritesRepository
+import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
+import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
+import isimm.ing1x.projetsem.feature.faceshape.data.SupabaseFaceProfileRepository
+import isimm.ing1x.projetsem.feature.faceshape.domain.FaceProfileRepository
 import isimm.ing1x.projetsem.feature.frames.data.SupabaseFrameRepository
 import isimm.ing1x.projetsem.feature.frames.domain.FrameRepository
 import isimm.ing1x.projetsem.feature.shop.data.SupabaseShopRepository
@@ -40,9 +47,20 @@ class AppContainer(context: Context) {
 
     val frameRepository: FrameRepository by lazy { SupabaseFrameRepository(supabase) }
 
+    val catalogRepository: CatalogRepository by lazy {
+        SupabaseCatalogRepository(supabase, frameRepository, shopRepository)
+    }
+
+    /** Unique : l'état des favoris est partagé par tous les écrans. */
+    val favoritesRepository: FavoritesRepository by lazy { SupabaseFavoritesRepository(supabase) }
+
+    val faceProfileRepository: FaceProfileRepository by lazy { SupabaseFaceProfileRepository(supabase) }
+
     val googleSignInHelper: GoogleSignInHelper by lazy {
         GoogleSignInHelper(BuildConfig.GOOGLE_WEB_CLIENT_ID)
     }
 
     val imageCompressor: ImageCompressor by lazy { ImageCompressor(appContext) }
+
+    val gallerySaver: GallerySaver by lazy { GallerySaver(appContext) }
 }

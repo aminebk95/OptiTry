@@ -251,6 +251,7 @@ class SupabaseFrameRepository(private val supabase: SupabaseClient) : FrameRepos
         salesCount = salesCount,
         viewCount = viewCount,
         photos = photos.sortedBy { it.position }.map { it.toDomain() },
+        modelUrl = supabase.publicUrl(StorageBuckets.FRAME_MODELS, modelPath),
     )
 
     private fun FrameInput.toWriteDto() = FrameWriteDto(

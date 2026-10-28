@@ -15,7 +15,12 @@ export type LensTint = "clear" | "dark";
 export type GlassesSize = "standard" | "large";
 
 export interface LoadFrameParams {
-  modelId: string;
+  /** Id d'une monture du catalogue (bibliothèque). */
+  modelId?: string;
+  /** Ou URL d'un .glb (monture numérisée), avec sa forme de repli et son nom. */
+  modelUrl?: string;
+  shape?: string;
+  label?: string;
   color?: string;
   lensTint?: LensTint;
   size?: GlassesSize;

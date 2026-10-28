@@ -11,7 +11,7 @@ import { detectFace, initFaceLandmarker } from "./face-tracking";
 import { FACE_WIDTH_METERS } from "./scene/canonical-landmarks";
 import { createDebugOverlay, type DebugMarker } from "./scene/debug-overlay";
 import { createPivotAxesHelper } from "./scene/debug-helpers";
-import { loadGlasses, type GlassesConfig, type LoadedGlasses } from "./scene/glasses-loader";
+import { loadGlasses, type GlassesConfig, type LoadedGlasses, type ProceduralShape } from "./scene/glasses-loader";
 import { createOcclusionHead } from "./scene/occlusion-head";
 import { createTryonScene } from "./scene/scene";
 import { ScreenSpace } from "./screen-space";
@@ -66,6 +66,38 @@ function hideStatus(): void {
   statusBanner.classList.remove("visible");
 }
 
+// Paramètres de la page. Fournis par l'application Android :
+//   embedded=1            interface allégée (catalogue de démo et « Partager » masqués)
+//   modelId=<id>          monture de la bibliothèque (catalog.json)
+//   modelUrl=<url .glb>   monture numérisée (Supabase Storage)
+//   shape=wayfarer|round|aviator  forme de repli si le .glb ne se charge pas
+//   label=…, color=#RRGGBB
+const pageParams = new URLSearchParams(location.search);
+const EMBEDDED = pageParams.get("embedded") === "1";
+if (EMBEDDED) document.body.classList.add("embedded");
+
+const PROCEDURAL_SHAPES: ProceduralShape[] = ["wayfarer", "round", "aviator"];
+
+function hostConfigFor(modelUrl: string, shape?: string | null, label?: string | null): GlassesConfig {
+  return {
+    id: modelUrl,
+    label: label || "Monture",
+    shape: PROCEDURAL_SHAPES.includes(shape as ProceduralShape) ? (shape as ProceduralShape) : "wayfarer",
+    modelUrl,
+    offset: { x: 0, y: 0, z: 0 },
+    rotationDeg: { x: 0, y: 0, z: 0 },
+    colors: [],
+  };
+}
+
+/** Monture demandée par l'URL : modèle numérisé, sinon id de la bibliothèque. */
+function hostFrameConfig(catalog: GlassesConfig[]): GlassesConfig | null {
+  const modelUrl = pageParams.get("modelUrl");
+  if (modelUrl) return hostConfigFor(modelUrl, pageParams.get("shape"), pageParams.get("label"));
+  const modelId = pageParams.get("modelId");
+  return (modelId && catalog.find((c) => c.id === modelId)) || null;
+}
+
 async function main(): Promise<void> {
   let catalog: GlassesConfig[] = [];
   try {
@@ -93,6 +125,10 @@ async function main(): Promise<void> {
   } catch (err) {
     console.warn("[custom-frames] lecture IndexedDB impossible", err);
   }
+
+  // Monture imposée par l'application hôte (?modelId= ou ?modelUrl=) : essayée en premier.
+  const hostConfig = hostFrameConfig(catalog);
+  if (hostConfig) catalog = [hostConfig, ...catalog.filter((c) => c !== hostConfig)];
 
   try {
     showStatus("Démarrage de la caméra...");
@@ -221,6 +257,10 @@ async function main(): Promise<void> {
 
   renderCatalogPanel();
   await switchGlasses(catalog[0]);
+  // Couleur de l'article (montures procédurales recolorables).
+  const initialColor = pageParams.get("color");
+  // (cast : TypeScript ne voit pas l'affectation faite dans switchGlasses)
+  if (hostConfig && initialColor) (currentGlasses as LoadedGlasses | null)?.setColor(initialColor);
 
   let lastCapture: string | null = null;
 
@@ -247,7 +287,9 @@ async function main(): Promise<void> {
         const dataUrl = captureComposite(videoEl, glCanvas, mirrored);
         lastCapture = dataUrl;
         emitCapture(dataUrl.split(",")[1] ?? dataUrl);
-        downloadDataUrl(dataUrl);
+        // Dans l'application, c'est elle qui enregistre et partage la photo
+        // (un téléchargement <a download> ne fonctionne pas dans une WebView).
+        if (!EMBEDDED) downloadDataUrl(dataUrl);
       },
       onShare: async () => {
         if (!lastCapture) return;
@@ -260,7 +302,9 @@ async function main(): Promise<void> {
   // API appelée depuis Flutter (ou la console, en test navigateur).
   registerBridge({
     loadFrame: async (params) => {
-      const config = catalog.find((c) => c.id === params.modelId);
+      const config = params.modelUrl
+        ? hostConfigFor(params.modelUrl, params.shape, params.label)
+        : catalog.find((c) => c.id === params.modelId);
       if (!config) {
         emitError(`Modèle inconnu: ${params.modelId}`);
         return;

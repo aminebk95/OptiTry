@@ -335,3 +335,32 @@ La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du 
   CAMERA de l'application est déjà donnée.
 - Test de bout en bout réalisé sur émulateur (API 35) : détourage OpenCV 2,2 s, génération
   du .glb (644 Ko) 1 s, envoi 2,7 s.
+
+## 8. Phase 4 — espace client
+
+### D17 — Catalogue et recommandations
+- Recherche, filtres et tri exécutés **côté serveur** (PostgREST : `ilike`, `in`, `gte/lte`,
+  `order`), avec la boutique jointe (`shops(name, city)`) ; recherche relancée 300 ms après
+  la dernière frappe (`debounce` + `collectLatest` qui annule la requête précédente).
+- Filtre « adapté à mon visage » : formes de `face_frame_match` (poids ≥ 0,5) ; si
+  l'utilisateur a aussi choisi des formes, on garde l'**intersection** (logique pure testée
+  dans `CatalogFiltersTest`).
+- Accueil : `recommend_frames` (raisons affichées sur chaque vignette), nouveautés,
+  boutiques ; sections chargées en parallèle et indépendantes (une erreur n'en bloque pas
+  une autre). Fiche article : `similar_frames` (« Dans le même style »).
+- Favoris : identifiants partagés en mémoire par tous les écrans (`StateFlow`), mise à jour
+  optimiste annulée si la base refuse.
+
+### D18 — Essayage virtuel
+- Page `index.html?embedded=1&modelId=…|modelUrl=…&shape=…&color=…` : la monture de
+  l'article est chargée d'emblée (pas de catalogue de démo affiché).
+- Permission CAMERA demandée par l'application **avant** d'ouvrir la page (écran
+  explicatif, renvoi vers les paramètres si refus définitif) ; la WebView n'accorde
+  ensuite la vidéo qu'à cette condition.
+- Capture : la page envoie le PNG (base64) via `onCapture` ; l'application l'enregistre
+  dans la galerie (MediaStore, `Pictures/OptiTry`, sans permission dès Android 10) et
+  propose « Partager » (`ACTION_SEND`).
+- Bug corrigé : une WebView sans `LayoutParams` explicites se comporte en `wrap_content`
+  et l'unité CSS `100vh` y vaut 0 (page noire) -> `MATCH_PARENT`.
+- Limite de test : la caméra de l'émulateur filme une scène virtuelle sans visage ; le
+  suivi du visage se teste sur un téléphone réel.

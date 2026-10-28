@@ -31,10 +31,17 @@ import isimm.ing1x.projetsem.feature.frames.ui.edit.FrameEditScreen
 import isimm.ing1x.projetsem.feature.frames.ui.scan.FrameScanScreen
 import isimm.ing1x.projetsem.feature.frames.ui.list.ShopFramesScreen
 import isimm.ing1x.projetsem.feature.shop.ui.ShopEditScreen
+import androidx.compose.material.icons.outlined.Face
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import isimm.ing1x.projetsem.feature.catalog.ui.detail.FrameDetailScreen
+import isimm.ing1x.projetsem.feature.catalog.ui.favorites.FavoritesScreen
+import isimm.ing1x.projetsem.feature.catalog.ui.home.ClientHomeScreen
+import isimm.ing1x.projetsem.feature.catalog.ui.list.CatalogScreen
+import isimm.ing1x.projetsem.feature.tryon.TryOnScreen
 
 private val clientTabs = listOf(
     TopLevelTab(ClientHomeRoute, "Accueil", Icons.Outlined.Home, Icons.Filled.Home),
-    TopLevelTab(CatalogRoute, "Catalogue", Icons.Outlined.Search, Icons.Filled.Search),
+    TopLevelTab(CatalogRoute(), "Catalogue", Icons.Outlined.Search, Icons.Filled.Search),
     TopLevelTab(FavoritesRoute, "Favoris", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite),
     TopLevelTab(CartRoute, "Panier", Icons.Outlined.ShoppingCart, Icons.Filled.ShoppingCart),
     TopLevelTab(AccountRoute, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
@@ -48,23 +55,44 @@ private val opticienTabs = listOf(
     TopLevelTab(AccountRoute, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
 )
 
-/** Espace client. Les écrans « bientôt disponibles » sont remplis aux phases 4 à 7. */
+/** Espace client (le panier arrive en Phase 5, l'analyse du visage en Phase 7). */
 @Composable
 fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
-    TabsScaffold(tabs = clientTabs, startDestination = ClientHomeRoute) {
+    TabsScaffold(tabs = clientTabs, startDestination = ClientHomeRoute) { navController ->
+        val openFrame: (String) -> Unit = { id -> navController.navigate(FrameDetailRoute(id)) }
+        val openCatalog: () -> Unit = {
+            navController.navigate(CatalogRoute()) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
         composable<ClientHomeRoute> {
-            ComingSoonScreen("Accueil", "Recommandations personnalisées, nouveautés et boutiques.", Icons.Outlined.Home)
+            ClientHomeScreen(
+                userName = profile.fullName,
+                onOpenFrame = openFrame,
+                onOpenCatalog = openCatalog,
+                onOpenShop = { shopId -> navController.navigate(CatalogRoute(shopId)) },
+                onAnalyzeFace = { navController.navigate(FaceAnalysisRoute) },
+            )
         }
-        composable<CatalogRoute> {
-            ComingSoonScreen("Catalogue", "Recherche et filtres des montures.", Icons.Outlined.Search)
-        }
-        composable<FavoritesRoute> {
-            ComingSoonScreen("Favoris", "Les montures que vous avez aimées.", Icons.Outlined.FavoriteBorder)
-        }
+        composable<CatalogRoute> { CatalogScreen(onOpenFrame = openFrame) }
+        composable<FavoritesRoute> { FavoritesScreen(onOpenFrame = openFrame, onBrowse = openCatalog) }
         composable<CartRoute> {
             ComingSoonScreen("Panier", "Vos articles et la validation de commande.", Icons.Outlined.ShoppingCart)
         }
         composable<AccountRoute> { AccountScreen(profile = profile, onSignOut = onSignOut) }
+        composable<FrameDetailRoute> {
+            FrameDetailScreen(
+                onBack = { navController.popBackStack() },
+                onTryOn = { id -> navController.navigate(TryOnRoute(id)) },
+                onOpenFrame = openFrame,
+            )
+        }
+        composable<TryOnRoute> { TryOnScreen(onBack = { navController.popBackStack() }) }
+        composable<FaceAnalysisRoute> {
+            ComingSoonScreen("Forme du visage", "Analyse de votre visage par la caméra.", Icons.Outlined.Face)
+        }
     }
 }
 

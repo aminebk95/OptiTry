@@ -14,6 +14,14 @@ fun formatPrice(amount: Double): String {
     return "$text DT"
 }
 
+/** Date ISO-8601 renvoyée par Postgres -> « 28/09/2026 » (texte brut si illisible). */
+fun formatDate(iso: String): String =
+    runCatching {
+        java.time.OffsetDateTime.parse(iso)
+            .atZoneSameInstant(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    }.getOrDefault(iso.take(10))
+
 /** Saisie utilisateur « 12,5 » ou « 12.5 » -> 12.5 (null si invalide). */
 fun parseDecimal(text: String): Double? =
     text.trim().replace(',', '.').toDoubleOrNull()

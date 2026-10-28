@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -49,7 +50,21 @@ object TryonPages {
         return BASE + "add-frame.html" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
     }
 
-    fun tryOn(): String = BASE + "index.html"
+    /**
+     * Essayage d'un article : [modelUrl] (.glb numérisé) ou [modelId] (bibliothèque),
+     * [shape] = forme procédurale de repli, [color] = couleur appliquée si recolorable.
+     */
+    fun tryOn(modelId: String?, modelUrl: String?, shape: String, label: String, color: String?): String {
+        val params = buildList {
+            add("embedded=1")
+            modelUrl?.let { add("modelUrl=${Uri.encode(it)}") }
+            modelId?.let { add("modelId=${Uri.encode(it)}") }
+            add("shape=$shape")
+            add("label=${Uri.encode(label)}")
+            color?.let { add("color=${Uri.encode(it)}") }
+        }
+        return BASE + "index.html?" + params.joinToString("&")
+    }
 }
 
 /**
@@ -115,6 +130,12 @@ fun TryonWebView(
                 .build()
 
             WebView(context).apply {
+                // Sans paramètres explicites, la WebView se comporte en wrap_content
+                // et l'unité CSS `100vh` (utilisée par la page d'essayage) vaut 0.
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true            // IndexedDB / localStorage du module
                 settings.mediaPlaybackRequiresUserGesture = false // flux vidéo de la caméra

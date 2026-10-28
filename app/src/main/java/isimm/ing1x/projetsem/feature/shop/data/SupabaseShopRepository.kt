@@ -69,6 +69,18 @@ class SupabaseShopRepository(private val supabase: SupabaseClient) : ShopReposit
             .decodeSingleOrNull<ShopDto>()
             ?.toDomain()
 
+    override suspend fun getShop(shopId: String): Shop =
+        supabase.from(TABLE)
+            .select { filter { eq("id", shopId) } }
+            .decodeSingle<ShopDto>()
+            .toDomain()
+
+    override suspend fun getShops(): List<Shop> =
+        supabase.from(TABLE)
+            .select { order("name", io.github.jan.supabase.postgrest.query.Order.ASCENDING) }
+            .decodeList<ShopDto>()
+            .map { it.toDomain() }
+
     override suspend fun createShop(ownerId: String, input: ShopInput): Shop =
         supabase.from(TABLE)
             .insert(

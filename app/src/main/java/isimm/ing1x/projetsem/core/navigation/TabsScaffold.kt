@@ -41,10 +41,14 @@ fun TabsScaffold(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    // Barre visible seulement sur les écrans principaux (onglets) : les écrans
+    // secondaires (détail, édition, essayage plein écran) ont toute la hauteur.
+    val onTabScreen = currentDestination == null ||
+        tabs.any { tab -> currentDestination.hierarchy.any { it.hasRoute(tab.route::class) } }
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            if (onTabScreen) NavigationBar {
                 tabs.forEach { tab ->
                     val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
                     NavigationBarItem(

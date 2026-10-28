@@ -13,6 +13,7 @@ import isimm.ing1x.projetsem.feature.auth.domain.AuthState
 import isimm.ing1x.projetsem.feature.auth.domain.ProfileRepository
 import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
 import isimm.ing1x.projetsem.feature.auth.domain.model.UserRole
+import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +43,7 @@ sealed interface SessionState {
 class SessionViewModel(
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
+    private val favoritesRepository: FavoritesRepository,
 ) : ViewModel() {
 
     // Incrémenté pour forcer un rechargement du profil (rôle choisi, boutique créée…)
@@ -88,6 +90,7 @@ class SessionViewModel(
     }
 
     fun signOut() {
+        favoritesRepository.clear()
         viewModelScope.launch {
             // Même en cas d'échec réseau, supabase-kt efface la session locale.
             runCatchingCancellable { authRepository.signOut() }
@@ -98,7 +101,7 @@ class SessionViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                SessionViewModel(container.authRepository, container.profileRepository)
+                SessionViewModel(container.authRepository, container.profileRepository, container.favoritesRepository)
             }
         }
     }

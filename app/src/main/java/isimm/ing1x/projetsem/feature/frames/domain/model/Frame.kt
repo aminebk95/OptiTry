@@ -15,6 +15,20 @@ enum class FrameShape(val label: String) {
     @SerialName("wayfarer") WAYFARER("Wayfarer"),
 }
 
+/** Valeur de l'enum côté base (« carree », « wayfarer »…). */
+val FrameShape.apiValue: String get() = name.lowercase()
+
+/**
+ * Forme procédurale du module web tryon (wayfarer / round / aviator) la plus
+ * proche : utilisée si le .glb ne se charge pas.
+ */
+val FrameShape.tryonShape: String
+    get() = when (this) {
+        FrameShape.RONDE, FrameShape.OVALE -> "round"
+        FrameShape.AVIATEUR -> "aviator"
+        else -> "wayfarer"
+    }
+
 /** Public visé (enum Postgres frame_gender). */
 @Serializable
 enum class FrameGender(val label: String) {
@@ -23,6 +37,8 @@ enum class FrameGender(val label: String) {
     @SerialName("unisexe") UNISEXE("Unisexe"),
     @SerialName("enfant") ENFANT("Enfant"),
 }
+
+val FrameGender.apiValue: String get() = name.lowercase()
 
 data class FramePhoto(
     val id: String,
@@ -59,6 +75,8 @@ data class Frame(
     val salesCount: Int,
     val viewCount: Int,
     val photos: List<FramePhoto> = emptyList(),
+    /** URL publique du .glb numérisé (si modelPath). */
+    val modelUrl: String? = null,
 ) {
     val displayName: String get() = "$brand $model"
     val has3dModel: Boolean get() = modelPath != null || libraryModelId != null

@@ -217,3 +217,10 @@ html, body {
   align-items: center;
   justify-content: center;
 }
+
+/* Mode intégré à l'application Android (?embedded=1) : l'article à essayer est
+   choisi dans l'application, qui gère aussi l'enregistrement et le partage. */
+body.embedded #catalog-panel,
+body.embedded #share-btn {
+  display: none;
+}

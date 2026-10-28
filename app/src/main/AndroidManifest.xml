@@ -3,6 +3,17 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Essayage virtuel (caméra frontale), demandée au moment de l'essayage -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Enregistrement des photos d'essayage dans la galerie : seulement Android 8-9 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- La caméra n'est pas obligatoire : l'application reste utilisable sans -->
+    <uses-feature
+        android:name="android.hardware.camera.front"
+        android:required="false" />
 
     <application
         android:name=".OptiTryApp"

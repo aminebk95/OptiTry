@@ -10,6 +10,14 @@ import isimm.ing1x.projetsem.feature.auth.data.SupabaseAuthRepository
 import isimm.ing1x.projetsem.feature.auth.data.SupabaseProfileRepository
 import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
 import isimm.ing1x.projetsem.feature.auth.domain.ProfileRepository
+import isimm.ing1x.projetsem.feature.cart.data.SupabaseCartRepository
+import isimm.ing1x.projetsem.feature.cart.domain.CartRepository
+import isimm.ing1x.projetsem.feature.orders.data.SupabaseOrderRepository
+import isimm.ing1x.projetsem.feature.orders.data.payment.CashOnDeliveryProvider
+import isimm.ing1x.projetsem.feature.orders.data.payment.SimulatedCardProvider
+import isimm.ing1x.projetsem.feature.orders.domain.OrderRepository
+import isimm.ing1x.projetsem.feature.orders.domain.model.PaymentMethod
+import isimm.ing1x.projetsem.feature.orders.domain.payment.PaymentProvider
 import isimm.ing1x.projetsem.feature.catalog.data.SupabaseCatalogRepository
 import isimm.ing1x.projetsem.feature.catalog.data.SupabaseFavoritesRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
@@ -55,6 +63,16 @@ class AppContainer(context: Context) {
     val favoritesRepository: FavoritesRepository by lazy { SupabaseFavoritesRepository(supabase) }
 
     val faceProfileRepository: FaceProfileRepository by lazy { SupabaseFaceProfileRepository(supabase) }
+
+    /** Unique : le badge du panier est partagé par tous les écrans. */
+    val cartRepository: CartRepository by lazy { SupabaseCartRepository(supabase) }
+
+    val orderRepository: OrderRepository by lazy { SupabaseOrderRepository(supabase) }
+
+    /** Moyens de paiement disponibles (point d'extension : ajouter Konnect, Flouci…). */
+    val paymentProviders: Map<PaymentMethod, PaymentProvider> by lazy {
+        listOf(CashOnDeliveryProvider(), SimulatedCardProvider(orderRepository)).associateBy { it.method }
+    }
 
     val googleSignInHelper: GoogleSignInHelper by lazy {
         GoogleSignInHelper(BuildConfig.GOOGLE_WEB_CLIENT_ID)

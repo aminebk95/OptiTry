@@ -38,6 +38,14 @@ import isimm.ing1x.projetsem.feature.catalog.ui.favorites.FavoritesScreen
 import isimm.ing1x.projetsem.feature.catalog.ui.home.ClientHomeScreen
 import isimm.ing1x.projetsem.feature.catalog.ui.list.CatalogScreen
 import isimm.ing1x.projetsem.feature.tryon.TryOnScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import isimm.ing1x.projetsem.OptiTryApp
+import isimm.ing1x.projetsem.core.util.runCatchingCancellable
+import isimm.ing1x.projetsem.feature.cart.ui.CartScreen
+import isimm.ing1x.projetsem.feature.orders.ui.checkout.CheckoutScreen
+import isimm.ing1x.projetsem.feature.orders.ui.detail.OrderDetailScreen
+import isimm.ing1x.projetsem.feature.orders.ui.list.OrdersListScreen
 
 private val clientTabs = listOf(
     TopLevelTab(ClientHomeRoute, "Accueil", Icons.Outlined.Home, Icons.Filled.Home),
@@ -55,18 +63,30 @@ private val opticienTabs = listOf(
     TopLevelTab(AccountRoute, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
 )
 
-/** Espace client (le panier arrive en Phase 5, l'analyse du visage en Phase 7). */
+/** Espace client (l'analyse du visage arrive en Phase 7). */
 @Composable
 fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
-    TabsScaffold(tabs = clientTabs, startDestination = ClientHomeRoute) { navController ->
+    // Badge de l'onglet Panier : compteur partagé par le dépôt du panier.
+    val cartRepository = (LocalContext.current.applicationContext as OptiTryApp).container.cartRepository
+    val cartCount by cartRepository.itemCount.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { runCatchingCancellable { cartRepository.refreshCount() } }
+
+    TabsScaffold(
+        tabs = clientTabs,
+        startDestination = ClientHomeRoute,
+        badges = mapOf(CartRoute to cartCount),
+    ) { navController ->
         val openFrame: (String) -> Unit = { id -> navController.navigate(FrameDetailRoute(id)) }
-        val openCatalog: () -> Unit = {
-            navController.navigate(CatalogRoute()) {
+        // Ouvre un onglet comme un clic dans la barre (état de chaque onglet conservé).
+        val openTab: (Any) -> Unit = { route ->
+            navController.navigate(route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
                 restoreState = true
             }
         }
+        val openCatalog: () -> Unit = { openTab(CatalogRoute()) }
+        val openOrder: (String) -> Unit = { id -> navController.navigate(OrderDetailRoute(id, asShop = false)) }
         composable<ClientHomeRoute> {
             ClientHomeScreen(
                 userName = profile.fullName,
@@ -79,14 +99,34 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
         composable<CatalogRoute> { CatalogScreen(onOpenFrame = openFrame) }
         composable<FavoritesRoute> { FavoritesScreen(onOpenFrame = openFrame, onBrowse = openCatalog) }
         composable<CartRoute> {
-            ComingSoonScreen("Panier", "Vos articles et la validation de commande.", Icons.Outlined.ShoppingCart)
+            CartScreen(
+                onCheckout = { navController.navigate(CheckoutRoute) },
+                onOpenFrame = openFrame,
+                onBrowse = openCatalog,
+            )
         }
-        composable<AccountRoute> { AccountScreen(profile = profile, onSignOut = onSignOut) }
+        composable<CheckoutRoute> {
+            CheckoutScreen(
+                onBack = { navController.popBackStack() },
+                onOpenOrders = {
+                    navController.navigate(MyOrdersRoute) { popUpTo<CheckoutRoute> { inclusive = true } }
+                },
+                onContinueShopping = { openTab(ClientHomeRoute) },
+            )
+        }
+        composable<MyOrdersRoute> {
+            OrdersListScreen(asShop = false, onOpenOrder = openOrder, onBack = { navController.popBackStack() })
+        }
+        composable<OrderDetailRoute> { OrderDetailScreen(onBack = { navController.popBackStack() }) }
+        composable<AccountRoute> {
+            AccountScreen(profile = profile, onSignOut = onSignOut, onOpenOrders = { navController.navigate(MyOrdersRoute) })
+        }
         composable<FrameDetailRoute> {
             FrameDetailScreen(
                 onBack = { navController.popBackStack() },
                 onTryOn = { id -> navController.navigate(TryOnRoute(id)) },
                 onOpenFrame = openFrame,
+                onOpenCart = { openTab(CartRoute) },
             )
         }
         composable<TryOnRoute> { TryOnScreen(onBack = { navController.popBackStack() }) }
@@ -141,8 +181,12 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
             )
         }
         composable<ShopOrdersRoute> {
-            ComingSoonScreen("Commandes", "Les commandes reçues et leur suivi.", Icons.AutoMirrored.Outlined.ReceiptLong)
+            OrdersListScreen(
+                asShop = true,
+                onOpenOrder = { id -> navController.navigate(OrderDetailRoute(id, asShop = true)) },
+            )
         }
+        composable<OrderDetailRoute> { OrderDetailScreen(onBack = { navController.popBackStack() }) }
         composable<ShopProfileRoute> {
             ShopEditScreen(onShopCreated = onShopCreated)
         }

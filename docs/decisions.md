@@ -364,3 +364,23 @@ La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du 
   et l'unité CSS `100vh` y vaut 0 (page noire) -> `MATCH_PARENT`.
 - Limite de test : la caméra de l'émulateur filme une scène virtuelle sans visage ; le
   suivi du visage se teste sur un téléphone réel.
+
+## 9. Phase 5 — panier, commande, paiement, suivi
+
+### D19 — Commande et paiement
+- Panier : `CartCalculator` (pur, testé) regroupe les lignes **par boutique** (= une commande
+  chacune, comme `place_order`), arrondit au millime et signale les lignes que la base
+  refuserait (inactive, rupture, stock insuffisant) : le bouton « Passer commande » reste
+  désactivé tant qu'elles ne sont pas corrigées.
+- Validation : `place_order` (transaction serveur) **puis** paiement par le `PaymentProvider`
+  choisi (`CashOnDeliveryProvider`, `SimulatedCardProvider`). Un refus de paiement n'annule
+  pas les commandes : le client peut repayer depuis le détail (`simulate_card_payment`
+  accepte EN_ATTENTE et ECHEC). Carte de test refusée : 4000 0000 0000 0002.
+- Saisie de carte : le champ ne stocke que les chiffres ; espaces et « / » sont ajoutés par
+  une `VisualTransformation` (les insérer dans la valeur décalait le curseur — bug constaté
+  en test : « 4242 2424 4242 2424 »). Aucune donnée de carte n'est envoyée au serveur.
+- Statuts : `OrderStatusFlow` reproduit la matrice SQL `order_transition_allowed`
+  (test exhaustif de toutes les combinaisons statut × statut × mode) : l'opticien ne voit que
+  les actions valides ; la base reste l'autorité (`update_order_status`).
+- Une requête par écran : commande + boutique + client (RLS : l'opticien voit le nom et le
+  téléphone de ses clients) + articles (`order_items(frames(...))`).

@@ -13,7 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Phone
@@ -43,7 +45,7 @@ import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
 
 /** Compte de l'utilisateur connecté (commun aux deux rôles) + déconnexion. */
 @Composable
-fun AccountScreen(profile: Profile, onSignOut: () -> Unit) {
+fun AccountScreen(profile: Profile, onSignOut: () -> Unit, onOpenOrders: (() -> Unit)? = null) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -83,6 +85,23 @@ fun AccountScreen(profile: Profile, onSignOut: () -> Unit) {
             InfoRow(Icons.Outlined.Phone, "Téléphone", profile.phone ?: "Non renseigné")
             HorizontalDivider()
             InfoRow(Icons.Outlined.Badge, "Type de compte", profile.role?.label ?: "—")
+        }
+
+        if (onOpenOrders != null) {
+            Spacer(Modifier.height(16.dp))
+            Card(
+                onClick = onOpenOrders,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ListItem(
+                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, contentDescription = null) },
+                    headlineContent = { Text("Mes commandes") },
+                    supportingContent = { Text("Suivi, paiement, annulation") },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
+            }
         }
 
         Spacer(Modifier.height(32.dp))

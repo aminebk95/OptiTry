@@ -11,6 +11,7 @@ import isimm.ing1x.projetsem.core.di.appContainer
 import isimm.ing1x.projetsem.core.navigation.FrameDetailRoute
 import isimm.ing1x.projetsem.core.util.AppError
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
+import isimm.ing1x.projetsem.feature.cart.domain.CartRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameDetail
@@ -26,6 +27,9 @@ data class FrameDetailUiState(
     val error: String? = null,
     val detail: FrameDetail? = null,
     val similar: List<RecommendedFrame> = emptyList(),
+    val isAddingToCart: Boolean = false,
+    /** Ajout réussi : message avec l'action « Voir le panier ». */
+    val addedToCart: Boolean = false,
     val message: String? = null,
 )
 
@@ -33,6 +37,7 @@ class FrameDetailViewModel(
     private val frameId: String,
     private val catalogRepository: CatalogRepository,
     private val favoritesRepository: FavoritesRepository,
+    private val cartRepository: CartRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FrameDetailUiState())
@@ -65,6 +70,18 @@ class FrameDetailViewModel(
         }
     }
 
+    fun addToCart() {
+        if (_uiState.value.isAddingToCart) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAddingToCart = true) }
+            runCatchingCancellable { cartRepository.add(frameId) }
+                .onSuccess { _uiState.update { it.copy(isAddingToCart = false, addedToCart = true) } }
+                .onFailure { e -> _uiState.update { it.copy(isAddingToCart = false, message = AppError.message(e)) } }
+        }
+    }
+
+    fun addedToCartShown() = _uiState.update { it.copy(addedToCart = false) }
+
     fun messageShown() = _uiState.update { it.copy(message = null) }
 
     companion object {
@@ -72,7 +89,7 @@ class FrameDetailViewModel(
             initializer {
                 val route = createSavedStateHandle().toRoute<FrameDetailRoute>()
                 val c = appContainer()
-                FrameDetailViewModel(route.frameId, c.catalogRepository, c.favoritesRepository)
+                FrameDetailViewModel(route.frameId, c.catalogRepository, c.favoritesRepository, c.cartRepository)
             }
         }
     }

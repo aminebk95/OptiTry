@@ -2,6 +2,8 @@ package isimm.ing1x.projetsem.core.navigation
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -37,6 +39,8 @@ fun TabsScaffold(
     tabs: List<TopLevelTab>,
     startDestination: Any,
     navController: NavHostController = rememberNavController(),
+    /** Pastille numérique par onglet (clé = route), ex. nombre d'articles du panier. */
+    badges: Map<Any, Int> = emptyMap(),
     builder: NavGraphBuilder.(NavHostController) -> Unit,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -60,7 +64,12 @@ fun TabsScaffold(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                        icon = {
+                            val count = badges[tab.route] ?: 0
+                            BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) {
+                                Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
+                            }
+                        },
                         label = { Text(tab.label) },
                     )
                 }

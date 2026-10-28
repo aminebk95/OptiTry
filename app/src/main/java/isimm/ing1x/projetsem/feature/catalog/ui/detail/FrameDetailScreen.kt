@@ -27,7 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.AddShoppingCart
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.RateReview
@@ -83,6 +86,7 @@ fun FrameDetailScreen(
     onBack: () -> Unit,
     onTryOn: (String) -> Unit,
     onOpenFrame: (String) -> Unit,
+    onOpenCart: () -> Unit,
     viewModel: FrameDetailViewModel = viewModel(factory = FrameDetailViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,6 +98,12 @@ fun FrameDetailScreen(
             snackbar.showSnackbar(it)
             viewModel.messageShown()
         }
+    }
+    LaunchedEffect(state.addedToCart) {
+        if (!state.addedToCart) return@LaunchedEffect
+        val result = snackbar.showSnackbar("Ajouté au panier", actionLabel = "Voir le panier", duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) onOpenCart()
+        viewModel.addedToCartShown()
     }
 
     val detail = state.detail
@@ -119,7 +129,16 @@ fun FrameDetailScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
-        bottomBar = { if (detail != null) BuyBar(detail.frame, onTryOn = { onTryOn(detail.frame.id) }) },
+        bottomBar = {
+            if (detail != null) {
+                BuyBar(
+                    frame = detail.frame,
+                    isAdding = state.isAddingToCart,
+                    onTryOn = { onTryOn(detail.frame.id) },
+                    onAddToCart = viewModel::addToCart,
+                )
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val modifier = Modifier.padding(padding)
@@ -320,22 +339,34 @@ private fun ReviewItem(review: Review) {
     }
 }
 
-/** Barre du bas : prix + « Essayer » (le panier arrive en Phase 5). */
+/** Barre du bas : prix, « Essayer » et « Ajouter au panier ». */
 @Composable
-private fun BuyBar(frame: Frame, onTryOn: () -> Unit) {
+private fun BuyBar(frame: Frame, isAdding: Boolean, onTryOn: () -> Unit, onAddToCart: () -> Unit) {
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Prix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(formatPrice(frame.price), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             }
-            Button(onClick = onTryOn, enabled = frame.has3dModel, modifier = Modifier.height(48.dp)) {
-                Icon(Icons.Outlined.ViewInAr, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (frame.has3dModel) "Essayer" else "Essai indisponible")
+            if (frame.has3dModel) {
+                OutlinedButton(onClick = onTryOn, modifier = Modifier.height(48.dp)) {
+                    Icon(Icons.Outlined.ViewInAr, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Essayer")
+                }
+            }
+            Button(
+                onClick = onAddToCart,
+                enabled = frame.stock > 0 && !isAdding,
+                modifier = Modifier.height(48.dp),
+            ) {
+                Icon(Icons.Outlined.AddShoppingCart, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (frame.stock > 0) "Panier" else "Rupture")
             }
         }
     }

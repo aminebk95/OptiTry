@@ -19,6 +19,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class TryOnRoute(val frameId: String)
 /** Analyse de la forme du visage (Phase 7). */
 @Serializable object FaceAnalysisRoute
+/** Validation du panier (réception, paiement, confirmation). */
+@Serializable object CheckoutRoute
+@Serializable object MyOrdersRoute
 
 // --- Espace opticien
 @Serializable object DashboardRoute
@@ -34,4 +37,6 @@ import kotlinx.serialization.Serializable
 const val RESULT_MODEL_UPDATED = "model_updated"
 
 // --- Commun
+/** Détail d'une commande, vue client ou vue opticien ([asShop]). */
+@Serializable data class OrderDetailRoute(val orderId: String, val asShop: Boolean)
 @Serializable object AccountRoute

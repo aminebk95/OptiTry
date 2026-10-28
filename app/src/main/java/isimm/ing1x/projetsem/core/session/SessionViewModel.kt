@@ -47,9 +47,14 @@ class SessionViewModel(
     // Incrémenté pour forcer un rechargement du profil (rôle choisi, boutique créée…)
     private val reloadTrigger = MutableStateFlow(0)
 
+    // Utilisateur dont l'espace est déjà affiché : un simple rechargement ne
+    // repasse pas par l'écran « Chargement… » (qui détruirait la navigation).
+    private var displayedUserId: String? = null
+
     val state: StateFlow<SessionState> =
         combine(authRepository.authState, reloadTrigger) { auth, _ -> auth }
             .transformLatest { auth ->
+                if (auth !is AuthState.SignedIn) displayedUserId = null
                 when (auth) {
                     AuthState.Loading -> emit(SessionState.Loading)
                     AuthState.SignedOut -> emit(SessionState.SignedOut)
@@ -57,8 +62,10 @@ class SessionViewModel(
                         SessionState.Error("Connexion au serveur impossible. Vérifiez votre accès à Internet.")
                     )
                     is AuthState.SignedIn -> {
-                        emit(SessionState.Loading)
-                        emit(resolve(auth.userId, auth.email))
+                        if (displayedUserId != auth.userId) emit(SessionState.Loading)
+                        val resolved = resolve(auth.userId, auth.email)
+                        displayedUserId = if (resolved is SessionState.Error) null else auth.userId
+                        emit(resolved)
                     }
                 }
             }

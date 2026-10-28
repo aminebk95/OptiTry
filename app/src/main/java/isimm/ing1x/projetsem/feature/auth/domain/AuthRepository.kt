@@ -24,6 +24,9 @@ enum class SignUpResult {
 interface AuthRepository {
     val authState: Flow<AuthState>
 
+    /** Identifiant de l'utilisateur connecté, ou null. */
+    fun currentUserId(): String?
+
     suspend fun signInWithEmail(email: String, password: String)
 
     suspend fun signUpWithEmail(fullName: String, email: String, password: String): SignUpResult

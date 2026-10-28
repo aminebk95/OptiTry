@@ -6,7 +6,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Storefront
@@ -15,15 +15,19 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.navigation.compose.composable
 import isimm.ing1x.projetsem.core.ui.components.ComingSoonScreen
 import isimm.ing1x.projetsem.feature.account.ui.AccountScreen
 import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
+import isimm.ing1x.projetsem.feature.frames.ui.edit.FrameEditScreen
+import isimm.ing1x.projetsem.feature.frames.ui.list.ShopFramesScreen
+import isimm.ing1x.projetsem.feature.shop.ui.ShopEditScreen
 
 private val clientTabs = listOf(
     TopLevelTab(ClientHomeRoute, "Accueil", Icons.Outlined.Home, Icons.Filled.Home),
@@ -36,7 +40,7 @@ private val clientTabs = listOf(
 private val opticienTabs = listOf(
     TopLevelTab(DashboardRoute, "Accueil", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
     TopLevelTab(ShopFramesRoute, "Articles", Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
-    TopLevelTab(ShopOrdersRoute, "Commandes", Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
+    TopLevelTab(ShopOrdersRoute, "Commandes", Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong),
     TopLevelTab(ShopProfileRoute, "Boutique", Icons.Outlined.Storefront, Icons.Filled.Storefront),
     TopLevelTab(AccountRoute, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
 )
@@ -65,29 +69,33 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
  * Espace opticien. Sans boutique, il démarre sur l'onglet « Boutique » :
  * la publication d'articles est de toute façon refusée côté base tant que
  * la boutique n'existe pas (politique RLS sur frames).
+ *
+ * [onShopCreated] : recharge la session (hasShop devient vrai).
  */
 @Composable
-fun OpticienShell(profile: Profile, hasShop: Boolean, onSignOut: () -> Unit) {
-    TabsScaffold(
-        tabs = opticienTabs,
-        startDestination = if (hasShop) DashboardRoute else ShopProfileRoute,
-    ) {
+fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit, onSignOut: () -> Unit) {
+    // Destination de départ figée à l'ouverture : la changer après la création
+    // de la boutique réinitialiserait la navigation.
+    val startDestination = remember { if (hasShop) DashboardRoute else ShopProfileRoute }
+    TabsScaffold(tabs = opticienTabs, startDestination = startDestination) { navController ->
         composable<DashboardRoute> {
             ComingSoonScreen("Tableau de bord", "Ventes, chiffre d'affaires et avis.", Icons.Outlined.Dashboard)
         }
         composable<ShopFramesRoute> {
-            ComingSoonScreen("Mes articles", "Ajout, modification et modèles 3D de vos montures.", Icons.Outlined.Inventory2)
+            ShopFramesScreen(
+                onAddFrame = { navController.navigate(FrameEditRoute()) },
+                onOpenFrame = { id -> navController.navigate(FrameEditRoute(id)) },
+                onGoToShop = { navController.navigate(ShopProfileRoute) { launchSingleTop = true } },
+            )
+        }
+        composable<FrameEditRoute> {
+            FrameEditScreen(onBack = { navController.popBackStack() })
         }
         composable<ShopOrdersRoute> {
-            ComingSoonScreen("Commandes", "Les commandes reçues et leur suivi.", Icons.Outlined.ReceiptLong)
+            ComingSoonScreen("Commandes", "Les commandes reçues et leur suivi.", Icons.AutoMirrored.Outlined.ReceiptLong)
         }
         composable<ShopProfileRoute> {
-            ComingSoonScreen(
-                "Ma boutique",
-                if (hasShop) "Modification du profil de votre boutique."
-                else "Complétez le profil de votre boutique pour pouvoir publier vos montures.",
-                Icons.Outlined.Storefront,
-            )
+            ShopEditScreen(onShopCreated = onShopCreated)
         }
         composable<AccountRoute> { AccountScreen(profile = profile, onSignOut = onSignOut) }
     }

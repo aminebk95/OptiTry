@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.core.navigation
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -62,10 +63,12 @@ fun TabsScaffold(
             }
         },
     ) { padding ->
+        // consumeWindowInsets : les écrans avec leur propre Scaffold / TopAppBar
+        // n'ajoutent pas une 2e fois la marge de la barre d'état.
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             builder(navController)
         }

@@ -68,6 +68,7 @@ fun RootScreen() {
             is SessionState.Opticien -> OpticienShell(
                 profile = state.profile,
                 hasShop = state.hasShop,
+                onShopCreated = sessionViewModel::reload,
                 onSignOut = sessionViewModel::signOut,
             )
             is SessionState.Admin -> Scaffold { padding ->

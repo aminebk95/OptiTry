@@ -25,7 +25,12 @@ object SupabaseProvider {
         install(Auth)
         install(Postgrest)
         install(Storage)
-        // Tolérant aux colonnes ajoutées côté base et non encore mappées.
-        defaultSerializer = KotlinXSerializer(Json { ignoreUnknownKeys = true })
+        // ignoreUnknownKeys : tolérant aux colonnes ajoutées côté base.
+        // encodeDefaults : envoie aussi les valeurs par défaut (ex. description
+        // = null), sinon effacer un champ ne serait jamais enregistré.
+        defaultSerializer = KotlinXSerializer(Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        })
     }
 }

@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
 @Serializable object ShopFramesRoute
 @Serializable object ShopOrdersRoute
 @Serializable object ShopProfileRoute
+/** Création (frameId null) ou modification d'un article. */
+@Serializable data class FrameEditRoute(val frameId: String? = null)
 
 // --- Commun
 @Serializable object AccountRoute

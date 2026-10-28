@@ -32,6 +32,13 @@ object AppError {
         "TRANSITION_INTERDITE" to "Ce changement de statut n'est pas autorisé.",
     )
 
+    /** Suppression refusée car la ligne est référencée (ex. monture déjà vendue). */
+    fun isForeignKeyViolation(error: Throwable): Boolean {
+        val rest = error as? RestException ?: return false
+        val text = listOfNotNull(rest.error, rest.description).joinToString(" ").lowercase()
+        return "foreign key" in text || "23503" in text
+    }
+
     fun message(error: Throwable): String = when (error) {
         is GoogleSignInException -> error.message ?: UNKNOWN
         is RestException -> restMessage(error)
@@ -68,6 +75,10 @@ object AppError {
                 "La connexion Google n'est pas activée dans Supabase."
             "nonce" in lower ->
                 "Échec de la vérification du compte Google. Réessayez."
+            "foreign key" in lower || "23503" in lower ->
+                "Impossible : cet élément est utilisé ailleurs (par exemple dans une commande)."
+            "row-level security" in lower || "permission denied" in lower ->
+                "Action non autorisée."
             "jwt" in lower && "expired" in lower ->
                 "Votre session a expiré. Reconnectez-vous."
             else -> error.description ?: UNKNOWN

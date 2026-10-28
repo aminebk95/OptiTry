@@ -285,3 +285,26 @@ Configuration pas à pas : `docs/configuration.md`.
 AGP 9.4.1 (Kotlin intégré, Kotlin 2.2.20 pour les plugins Compose / Serialization),
 Compose BOM 2025.08.00 (Material 3 1.3.2), Navigation 2.9.3 (routes typées),
 supabase-kt 3.2.2 + Ktor 3.2.2 (OkHttp), Credential Manager 1.5.0, googleid 1.1.1.
+
+## 7. Phase 3 — espace opticien
+
+### D13 — Fichiers dans Storage
+- Chemins `{shop_id}/…` imposés par les politiques Storage ; noms de fichiers **uniques**
+  (UUID) plutôt que réécrits : une image remplacée change d'URL, le cache d'images (Coil)
+  n'affiche donc jamais l'ancienne version. L'ancien fichier est supprimé ensuite.
+- Photos compressées sur le téléphone avant envoi (côté max 1280 px, JPEG 85 %,
+  orientation EXIF appliquée) : ~200 Ko au lieu de ~4 Mo.
+- `frames.thumbnail_path` désigne **toujours** un fichier du bucket `frame-photos` (la 1re
+  photo, maintenue par l'application à chaque ajout / suppression).
+- Sans photo, l'application dessine la forme de la monture (Canvas Compose) : la démo reste
+  lisible sans images protégées par le droit d'auteur.
+
+### D14 — Une monture vendue n'est jamais supprimée
+`order_items.frame_id` est `ON DELETE RESTRICT` : la suppression échoue côté base et
+l'application propose alors « Retirer du catalogue » (`is_active = false`), ce qui
+préserve l'historique des commandes et les avis.
+
+### D15 — Bibliothèque 3D
+`ModelLibrary` (Kotlin) reflète `tryon/public/demo/catalog.json` (mêmes ids). Une monture a
+au plus un modèle : `library_model_id` OU `model_path` (contrainte `frames_one_model_ck`).
+La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du module web.

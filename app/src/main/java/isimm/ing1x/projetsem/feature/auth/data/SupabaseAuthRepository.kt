@@ -38,6 +38,8 @@ class SupabaseAuthRepository(
         }
         .distinctUntilChanged()
 
+    override fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
+
     override suspend fun signInWithEmail(email: String, password: String) {
         supabase.auth.signInWith(Email) {
             this.email = email.trim()

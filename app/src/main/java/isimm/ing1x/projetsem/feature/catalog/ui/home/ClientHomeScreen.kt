@@ -49,6 +49,9 @@ import isimm.ing1x.projetsem.feature.catalog.ui.components.SectionHeader
 import isimm.ing1x.projetsem.feature.catalog.ui.components.ShopLogo
 import isimm.ing1x.projetsem.feature.faceshape.domain.model.FaceShape
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
+import isimm.ing1x.projetsem.feature.catalog.domain.RecommendationScore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
 import isimm.ing1x.projetsem.feature.reviews.ui.ReviewEditorSheet
 import androidx.compose.material.icons.outlined.RateReview
@@ -72,6 +75,7 @@ fun ClientHomeScreen(
     val favorites by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
+    LaunchedEffect(Unit) { viewModel.onShown() }
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -81,6 +85,8 @@ fun ClientHomeScreen(
 
     // Article dont l'avis est en cours de saisie (feuille ouverte).
     var reviewing by remember { mutableStateOf<FrameCard?>(null) }
+    var showRecoInfo by remember { mutableStateOf(false) }
+    if (showRecoInfo) RecommendationInfoDialog(onDismiss = { showRecoInfo = false })
     reviewing?.let { card ->
         ReviewEditorSheet(
             frameId = card.id,
@@ -138,7 +144,9 @@ fun ClientHomeScreen(
                             SectionHeader(
                                 "Recommandé pour vous",
                                 subtitle = if (state.faceShape != null) "Selon votre visage et vos goûts" else "Les mieux notées et les plus populaires",
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                actionLabel = "Pourquoi ?",
+                                onAction = { showRecoInfo = true },
+                                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
                             )
                         }
                         item {
@@ -204,6 +212,31 @@ fun ClientHomeScreen(
             }
         }
     }
+}
+
+/**
+ * Explication des recommandations : poids réels de la formule (les mêmes que
+ * la fonction SQL recommend_frames, cf. RecommendationScore).
+ */
+@Composable
+private fun RecommendationInfoDialog(onDismiss: () -> Unit) {
+    fun pct(w: Double) = "${(w * 100).toInt()} %"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Comment sont choisies vos recommandations ?") },
+        text = {
+            Text(
+                "Chaque monture reçoit un score calculé sur le serveur :\n\n" +
+                    "• ${pct(RecommendationScore.WEIGHT_FACE)} : adaptée à la forme de votre visage (si vous l'avez analysée)\n" +
+                    "• ${pct(RecommendationScore.WEIGHT_PREFERENCES)} : proche de vos favoris et achats (marque, couleur, prix)\n" +
+                    "• ${pct(RecommendationScore.WEIGHT_QUALITY)} : qualité, d'après les avis (moyenne pondérée : un seul avis " +
+                    "ne suffit pas à être en tête) et la popularité\n\n" +
+                    "Sans analyse ni historique, ce sont les montures les mieux notées et les plus populaires. " +
+                    "Les articles déjà achetés et en rupture de stock sont exclus.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Compris") } },
+    )
 }
 
 /** Invitation à noter les articles reçus (après livraison). */

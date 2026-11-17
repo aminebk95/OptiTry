@@ -57,6 +57,18 @@ class ClientHomeViewModel(
         load()
     }
 
+    private var loadedOnce = false
+
+    /**
+     * Appelé à chaque affichage de l'accueil : au retour d'un autre écran
+     * (analyse du visage, commande, avis), les sections sont rafraîchies sans
+     * écran de chargement.
+     */
+    fun onShown() {
+        if (loadedOnce) load(isRefresh = true)
+        loadedOnce = true
+    }
+
     fun load(isRefresh: Boolean = false) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = !isRefresh, isRefreshing = isRefresh, error = null) }

@@ -50,6 +50,9 @@ object TryonPages {
         return BASE + "add-frame.html" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
     }
 
+    /** Analyse de la forme du visage (même page, mode « analyze »). */
+    fun analyzeFace(): String = BASE + "index.html?embedded=1&mode=analyze"
+
     /**
      * Essayage d'un article : [modelUrl] (.glb numérisé) ou [modelId] (bibliothèque),
      * [shape] = forme procédurale de repli, [color] = couleur appliquée si recolorable.

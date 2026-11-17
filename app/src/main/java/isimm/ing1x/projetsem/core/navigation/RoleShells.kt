@@ -38,6 +38,7 @@ import isimm.ing1x.projetsem.feature.catalog.ui.favorites.FavoritesScreen
 import isimm.ing1x.projetsem.feature.catalog.ui.home.ClientHomeScreen
 import isimm.ing1x.projetsem.feature.catalog.ui.list.CatalogScreen
 import isimm.ing1x.projetsem.feature.tryon.TryOnScreen
+import isimm.ing1x.projetsem.feature.faceshape.ui.FaceAnalysisScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import isimm.ing1x.projetsem.OptiTryApp
@@ -113,6 +114,7 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
                     navController.navigate(MyOrdersRoute) { popUpTo<CheckoutRoute> { inclusive = true } }
                 },
                 onContinueShopping = { openTab(ClientHomeRoute) },
+                onOpenFrame = openFrame,
             )
         }
         composable<MyOrdersRoute> {
@@ -132,7 +134,15 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
         }
         composable<TryOnRoute> { TryOnScreen(onBack = { navController.popBackStack() }) }
         composable<FaceAnalysisRoute> {
-            ComingSoonScreen("Forme du visage", "Analyse de votre visage par la caméra.", Icons.Outlined.Face)
+            FaceAnalysisScreen(
+                onBack = { navController.popBackStack() },
+                // Catalogue filtré « adapté à mon visage » (l'analyse quitte la pile).
+                onShowSuitableFrames = {
+                    navController.navigate(CatalogRoute(faceMatch = true)) {
+                        popUpTo<FaceAnalysisRoute> { inclusive = true }
+                    }
+                },
+            )
         }
     }
 }

@@ -405,3 +405,31 @@ La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du 
   note moyenne et répartition par étoiles ; ce contenu rejoindra le tableau de bord (Phase 8).
 - Données de démo : `updated_at = created_at` pour les avis du seed (sinon tous étaient
   affichés « modifié »).
+
+## 11. Phase 7 — forme du visage et recommandations
+
+### D21 — Analyse de la forme du visage (méthode heuristique)
+- Module web `tryon/src/face-shape/` (logique pure, 14 tests `npm test`) :
+  - mesures sur les landmarks MediaPipe, rapportées à la largeur aux pommettes
+    (234–454) : longueur 10–152, front 54–284, mâchoire 172–397, angle de la mâchoire au
+    gonion (132–172–152 et 361–397–152) ;
+  - classification par **règles ordonnées** sur ces rapports (seuils regroupés dans
+    `THRESHOLDS`, valeurs de départ tirées des proportions usuelles, à calibrer : les
+    mesures sont affichées pendant l'analyse) ;
+  - 30 images retenues seulement si le visage est de face (asymétrie nez/pommettes < 8 %),
+    droit (roulis < 8°), bien cadré (30 à 85 % de la largeur) et immobile ;
+  - résultat = classification de la **moyenne** ; confiance = part des images qui donnent
+    la même forme (une forme « limite » donne une confiance faible, signalée à l'écran).
+  Même entrée / même sortie qu'un futur classifieur entraîné : seul `classify()` changerait.
+- `index.html?mode=analyze` → événement `onFaceShape({ shape, confidence, measures })` ;
+  l'application enregistre dans `face_profiles` (upsert, un profil par client) puis affiche
+  la forme, la confiance, le conseil, les formes de monture idéales et un avertissement
+  « analyse indicative ». « Voir les montures adaptées » ouvre le catalogue filtré.
+- Permission caméra factorisée (`rememberCameraPermission`) pour l'essayage et l'analyse.
+
+### D22 — Recommandations expliquées
+- `RecommendationScore` (Kotlin) : implémentation de référence de la formule SQL
+  (poids 45/30/25, moyenne bayésienne C = 5), testée unitairement et utilisée pour
+  expliquer la formule dans l'application (« Pourquoi ? » sur l'accueil).
+- « Vous aimerez aussi » après un achat : `similar_frames` du premier article acheté,
+  sur l'écran de confirmation de commande.

@@ -10,6 +10,9 @@ import isimm.ing1x.projetsem.core.util.AppError
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
 import isimm.ing1x.projetsem.feature.cart.domain.CartCalculator
 import isimm.ing1x.projetsem.feature.cart.domain.CartRepository
+import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
+import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
+import isimm.ing1x.projetsem.feature.catalog.domain.model.RecommendedFrame
 import isimm.ing1x.projetsem.feature.cart.domain.model.CartSummary
 import isimm.ing1x.projetsem.feature.orders.domain.OrderRepository
 import isimm.ing1x.projetsem.feature.orders.domain.model.DeliveryMode
@@ -42,6 +45,8 @@ data class CheckoutUiState(
     val isSubmitting: Boolean = false,
     val message: String? = null,
     val result: CheckoutResult? = null,
+    /** Après l'achat : articles similaires au premier article acheté. */
+    val alsoLike: List<RecommendedFrame> = emptyList(),
 )
 
 /**
@@ -53,6 +58,8 @@ class CheckoutViewModel(
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
     private val paymentProviders: Map<PaymentMethod, PaymentProvider>,
+    private val catalogRepository: CatalogRepository,
+    private val favoritesRepository: FavoritesRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CheckoutUiState())
@@ -75,6 +82,12 @@ class CheckoutViewModel(
     fun setAddress(value: String) = _uiState.update { it.copy(address = value, addressError = null) }
     fun setPaymentMethod(method: PaymentMethod) = _uiState.update { it.copy(paymentMethod = method, cardErrors = CardErrors()) }
     fun setCard(card: CardDetails) = _uiState.update { it.copy(card = card, cardErrors = CardErrors()) }
+    val favoriteIds: StateFlow<Set<String>> = favoritesRepository.favoriteIds
+
+    fun toggleFavorite(frameId: String) {
+        viewModelScope.launch { runCatchingCancellable { favoritesRepository.toggle(frameId) } }
+    }
+
     fun messageShown() = _uiState.update { it.copy(message = null) }
 
     fun submit() {
@@ -117,6 +130,12 @@ class CheckoutViewModel(
             }.getOrElse { e -> PaymentResult.Declined(AppError.message(e)) }
 
             _uiState.update { it.copy(isSubmitting = false, result = CheckoutResult(orders, payment)) }
+
+            // 4. « Vous aimerez aussi » (secondaire : un échec n'affiche simplement rien)
+            orders.firstOrNull()?.items?.firstOrNull()?.let { item ->
+                runCatchingCancellable { catalogRepository.similar(item.frameId, 8) }
+                    .onSuccess { list -> _uiState.update { it.copy(alsoLike = list) } }
+            }
         }
     }
 
@@ -124,7 +143,7 @@ class CheckoutViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = appContainer()
-                CheckoutViewModel(c.cartRepository, c.orderRepository, c.paymentProviders)
+                CheckoutViewModel(c.cartRepository, c.orderRepository, c.paymentProviders, c.catalogRepository, c.favoritesRepository)
             }
         }
     }

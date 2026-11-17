@@ -61,6 +61,10 @@ import isimm.ing1x.projetsem.feature.orders.domain.payment.CardValidator
 import isimm.ing1x.projetsem.feature.orders.domain.payment.PaymentResult
 import isimm.ing1x.projetsem.feature.orders.ui.components.CardNumberTransformation
 import isimm.ing1x.projetsem.feature.orders.ui.components.DemoPaymentBanner
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import isimm.ing1x.projetsem.feature.catalog.domain.model.RecommendedFrame
+import isimm.ing1x.projetsem.feature.catalog.ui.components.FrameCardView
 import isimm.ing1x.projetsem.feature.orders.ui.components.ExpiryTransformation
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,9 +73,11 @@ fun CheckoutScreen(
     onBack: () -> Unit,
     onOpenOrders: () -> Unit,
     onContinueShopping: () -> Unit,
+    onOpenFrame: (String) -> Unit,
     viewModel: CheckoutViewModel = viewModel(factory = CheckoutViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val favorites by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(state.message) {
@@ -99,7 +105,16 @@ fun CheckoutScreen(
         val modifier = Modifier.padding(padding)
         val result = state.result
         when {
-            result != null -> ConfirmationView(result, onOpenOrders, onContinueShopping, modifier)
+            result != null -> ConfirmationView(
+                result = result,
+                alsoLike = state.alsoLike,
+                favorites = favorites,
+                onOpenOrders = onOpenOrders,
+                onContinueShopping = onContinueShopping,
+                onOpenFrame = onOpenFrame,
+                onToggleFavorite = viewModel::toggleFavorite,
+                modifier = modifier,
+            )
             state.isLoading -> LoadingView(modifier)
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = viewModel::load)
             else -> CheckoutForm(state, viewModel, modifier)
@@ -264,8 +279,12 @@ private fun CardForm(state: CheckoutUiState, viewModel: CheckoutViewModel) {
 @Composable
 private fun ConfirmationView(
     result: CheckoutResult,
+    alsoLike: List<RecommendedFrame>,
+    favorites: Set<String>,
     onOpenOrders: () -> Unit,
     onContinueShopping: () -> Unit,
+    onOpenFrame: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     modifier: Modifier,
 ) {
     val declined = result.payment as? PaymentResult.Declined
@@ -323,6 +342,23 @@ private fun ConfirmationView(
         Button(onClick = onOpenOrders, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Suivre mes commandes") }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onContinueShopping, modifier = Modifier.fillMaxWidth()) { Text("Continuer mes achats") }
+        if (alsoLike.isNotEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            Text("Vous aimerez aussi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                items(alsoLike, key = { it.card.id }) { reco ->
+                    FrameCardView(
+                        card = reco.card,
+                        isFavorite = reco.card.id in favorites,
+                        onClick = { onOpenFrame(reco.card.id) },
+                        onToggleFavorite = { onToggleFavorite(reco.card.id) },
+                        reason = reco.reasons.firstOrNull(),
+                        modifier = Modifier.width(170.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -10,14 +10,14 @@ import kotlinx.serialization.Serializable
 
 // --- Espace client
 @Serializable object ClientHomeRoute
-/** Catalogue, éventuellement filtré sur une boutique (depuis l'accueil). */
-@Serializable data class CatalogRoute(val shopId: String? = null)
+/** Catalogue, éventuellement filtré sur une boutique ou « adapté à mon visage » (après l'analyse). */
+@Serializable data class CatalogRoute(val shopId: String? = null, val faceMatch: Boolean = false)
 @Serializable object FavoritesRoute
 @Serializable object CartRoute
 @Serializable data class FrameDetailRoute(val frameId: String)
 /** Essayage virtuel (plein écran, sans barre d'onglets). */
 @Serializable data class TryOnRoute(val frameId: String)
-/** Analyse de la forme du visage (Phase 7). */
+/** Analyse de la forme du visage (plein écran). */
 @Serializable object FaceAnalysisRoute
 /** Validation du panier (réception, paiement, confirmation). */
 @Serializable object CheckoutRoute

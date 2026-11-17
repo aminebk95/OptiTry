@@ -1,16 +1,10 @@
 package isimm.ing1x.projetsem.feature.tryon
 
 import android.Manifest
-import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Face
-import androidx.compose.material.icons.outlined.NoPhotography
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,20 +32,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import isimm.ing1x.projetsem.core.ui.components.EmptyView
+import isimm.ing1x.projetsem.core.ui.components.CameraPermissionView
+import isimm.ing1x.projetsem.core.ui.components.rememberCameraPermission
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.web.TryonWebView
@@ -71,17 +60,7 @@ fun TryOnScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
-    var hasCamera by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    var cameraDenied by rememberSaveable { mutableStateOf(false) }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasCamera = granted
-        cameraDenied = !granted
-    }
-    LaunchedEffect(Unit) {
-        if (!hasCamera) cameraLauncher.launch(Manifest.permission.CAMERA)
-    }
+    val camera = rememberCameraPermission()
 
     val storageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.onStoragePermissionResult(granted)
@@ -112,17 +91,10 @@ fun TryOnScreen(
             when {
                 state.isLoading -> LoadingView(message = "Préparation de l'essayage…")
                 state.error != null -> Surface { ErrorView(state.error!!, onRetry = viewModel::load) }
-                !hasCamera -> Surface {
+                !camera.granted -> Surface {
                     CameraPermissionView(
-                        permanentlyDenied = cameraDenied && !ActivityCompat.shouldShowRequestPermissionRationale(
-                            context as Activity, Manifest.permission.CAMERA,
-                        ),
-                        onRequest = { cameraLauncher.launch(Manifest.permission.CAMERA) },
-                        onOpenSettings = {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                            )
-                        },
+                        camera,
+                        reason = "L'essayage virtuel utilise la caméra frontale pour placer la monture sur votre visage.",
                     )
                 }
                 state.pageUrl != null -> {
@@ -178,17 +150,3 @@ private fun HintPill(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun CameraPermissionView(permanentlyDenied: Boolean, onRequest: () -> Unit, onOpenSettings: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        EmptyView(
-            title = "Caméra nécessaire",
-            message = "L'essayage virtuel utilise la caméra frontale pour placer la monture sur votre visage. " +
-                "Les images restent sur votre téléphone : rien n'est envoyé." +
-                if (permanentlyDenied) "\n\nAutorisez la caméra dans les paramètres de l'application." else "",
-            icon = Icons.Outlined.NoPhotography,
-            actionLabel = if (permanentlyDenied) "Ouvrir les paramètres" else "Autoriser la caméra",
-            onAction = if (permanentlyDenied) onOpenSettings else onRequest,
-        )
-    }
-}

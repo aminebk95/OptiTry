@@ -433,3 +433,17 @@ La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du 
   expliquer la formule dans l'application (« Pourquoi ? » sur l'accueil).
 - « Vous aimerez aussi » après un achat : `similar_frames` du premier article acheté,
   sur l'écran de confirmation de commande.
+
+## 12. Phase 8 — tableau de bord, finitions
+
+### D23 — Tableau de bord opticien
+- Une seule requête : la fonction SQL `shop_dashboard()` (SECURITY INVOKER : elle ne voit que
+  la boutique de l'opticien connecté grâce à la RLS) renvoie un objet JSON — commandes à
+  traiter / en cours, articles vendus et chiffre d'affaires (commandes **livrées**), note
+  moyenne, top 5 des articles les plus vus et les plus vendus.
+- L'écran « Avis reçus » de la Phase 6 est intégré au tableau de bord (accueil opticien).
+
+### D24 — Nettoyage
+- Suppression du code mort (écran provisoire `ComingSoonScreen`, tests d'exemple du modèle
+  Android Studio) ; aucun avertissement de compilation Kotlin.
+- README racine : installation pas à pas, comptes de démo, tests, limites assumées.

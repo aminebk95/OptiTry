@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.compose.composable
-import isimm.ing1x.projetsem.core.ui.components.ComingSoonScreen
 import isimm.ing1x.projetsem.feature.account.ui.AccountScreen
 import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
 import androidx.compose.runtime.getValue
@@ -31,7 +30,6 @@ import isimm.ing1x.projetsem.feature.frames.ui.edit.FrameEditScreen
 import isimm.ing1x.projetsem.feature.frames.ui.scan.FrameScanScreen
 import isimm.ing1x.projetsem.feature.frames.ui.list.ShopFramesScreen
 import isimm.ing1x.projetsem.feature.shop.ui.ShopEditScreen
-import androidx.compose.material.icons.outlined.Face
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import isimm.ing1x.projetsem.feature.catalog.ui.detail.FrameDetailScreen
 import isimm.ing1x.projetsem.feature.catalog.ui.favorites.FavoritesScreen
@@ -44,7 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import isimm.ing1x.projetsem.OptiTryApp
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
 import isimm.ing1x.projetsem.feature.cart.ui.CartScreen
-import isimm.ing1x.projetsem.feature.reviews.ui.ShopReviewsScreen
+import isimm.ing1x.projetsem.feature.dashboard.ui.DashboardScreen
 import isimm.ing1x.projetsem.feature.orders.ui.checkout.CheckoutScreen
 import isimm.ing1x.projetsem.feature.orders.ui.detail.OrderDetailScreen
 import isimm.ing1x.projetsem.feature.orders.ui.list.OrdersListScreen
@@ -160,8 +158,13 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
     // de la boutique réinitialiserait la navigation.
     val startDestination = remember { if (hasShop) DashboardRoute else ShopProfileRoute }
     TabsScaffold(tabs = opticienTabs, startDestination = startDestination) { navController ->
-        // Accueil opticien : avis reçus (les statistiques s'y ajoutent en Phase 8).
-        composable<DashboardRoute> { ShopReviewsScreen() }
+        composable<DashboardRoute> {
+            DashboardScreen(
+                onOpenOrders = { navController.navigate(ShopOrdersRoute) { launchSingleTop = true } },
+                onOpenFrame = { id -> navController.navigate(FrameEditRoute(id)) },
+                onGoToShop = { navController.navigate(ShopProfileRoute) { launchSingleTop = true } },
+            )
+        }
         composable<ShopFramesRoute> {
             ShopFramesScreen(
                 onAddFrame = { navController.navigate(FrameEditRoute()) },

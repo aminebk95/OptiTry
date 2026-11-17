@@ -463,11 +463,15 @@ begin
     else array[old.frame_id, new.frame_id]
   end;
 
+  -- La condition sur shops ignore les montures en cours de suppression en
+  -- cascade (compte opticien -> boutique -> montures -> avis) : les mettre à
+  -- jour échouerait sur la clé étrangère de leur boutique déjà supprimée.
   update public.frames f
      set rating_count = (select count(*) from public.reviews r where r.frame_id = f.id),
          rating_avg   = coalesce((select round(avg(r.rating), 2)
                                     from public.reviews r where r.frame_id = f.id), 0)
-   where f.id = any (v_ids);
+   where f.id = any (v_ids)
+     and exists (select 1 from public.shops s where s.id = f.shop_id);
   return null;
 end;
 $$;

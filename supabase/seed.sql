@@ -20,6 +20,11 @@
 -- -----------------------------------------------------------------------------
 -- 0. Suppression de la démo précédente (les commandes d'abord : clés RESTRICT)
 -- -----------------------------------------------------------------------------
+-- Avis d'abord, tant que boutiques et montures existent encore (trigger de note).
+delete from public.reviews
+ where user_id in (select id from auth.users where email like '%@demo.optitry.tn')
+    or frame_id in (select f.id from public.frames f join public.shops s on s.id = f.shop_id
+                     where s.owner_id in (select id from auth.users where email like '%@demo.optitry.tn'));
 delete from public.orders
  where client_id in (select id from auth.users where email like '%@demo.optitry.tn');
 delete from auth.users where email like '%@demo.optitry.tn';   -- cascade : profils, boutiques, montures...

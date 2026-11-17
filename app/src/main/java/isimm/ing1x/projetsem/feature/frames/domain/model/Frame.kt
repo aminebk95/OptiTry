@@ -81,10 +81,13 @@ data class Frame(
     val displayName: String get() = "$brand $model"
     val has3dModel: Boolean get() = modelPath != null || libraryModelId != null
 
-    /** « 52□18 140 » : marquage standard imprimé sur la branche. */
+    /**
+     * « Verre 52 · Pont 18 · Branche 140 » (en mm). Le marquage normalisé (52□18 140)
+     * n'est pas affiché tel quel : son symbole □ ressemble à un caractère manquant.
+     */
     val sizeLabel: String?
         get() = if (lensWidthMm != null && bridgeWidthMm != null && templeLengthMm != null) {
-            "$lensWidthMm□$bridgeWidthMm $templeLengthMm"
+            "Verre $lensWidthMm · Pont $bridgeWidthMm · Branche $templeLengthMm"
         } else {
             null
         }

@@ -375,7 +375,7 @@ private fun MeasuresSection(state: FrameEditUiState, viewModel: FrameEditViewMod
                 viewModel.onMarkingEntered(it)
             },
             label = { Text("Marquage de la branche") },
-            placeholder = { Text("52□18 140 ou 52-18-140") },
+            placeholder = { Text("52-18-140") },
             supportingText = { Text("Remplit automatiquement les trois mesures ci-dessous.") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

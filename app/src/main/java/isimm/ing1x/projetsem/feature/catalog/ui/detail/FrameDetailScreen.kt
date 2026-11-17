@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.ui.components.RatingStars
@@ -130,7 +131,8 @@ fun FrameDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(detail?.frame?.brand.orEmpty()) },
+                // Pas de titre : marque et modèle sont dans l'en-tête, sous la photo.
+                title = {},
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
                 },
@@ -241,22 +243,28 @@ private fun PhotoPager(frame: Frame) {
 private fun Header(detail: FrameDetail) {
     val frame = detail.frame
     Column {
+        // Hiérarchie : la marque (contexte) au-dessus, le modèle (ce qu'on achète) en titre.
+        Text(frame.brand, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(frame.model, style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RatingStars(frame.ratingAvg)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (frame.ratingCount == 0) "Pas encore d'avis"
-                else "${formatRating(frame.ratingAvg)} · ${frame.ratingCount} avis",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (frame.ratingCount == 0) {
+            // Pas d'étoiles vides : elles se lisent comme une mauvaise note.
+            Text("Pas encore d'avis", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RatingStars(frame.ratingAvg)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${formatRating(frame.ratingAvg)} · ${frame.ratingCount} avis",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         val (stockText, stockColor) = when {
             frame.stock == 0 -> "Rupture de stock" to MaterialTheme.colorScheme.error
-            frame.stock <= 3 -> "Plus que ${frame.stock} en stock" to MaterialTheme.colorScheme.secondary
+            frame.stock <= 3 -> "Plus que ${frame.stock} en stock" to MaterialTheme.extraColors.warning
             else -> "En stock" to MaterialTheme.colorScheme.tertiary
         }
         Text(stockText, style = MaterialTheme.typography.labelLarge, color = stockColor)
@@ -272,7 +280,7 @@ private fun SpecsCard(frame: Frame) {
             Spec("Pour", frame.gender.label)
             if (frame.material.isNotBlank()) Spec("Matériau", frame.material)
             if (frame.color.isNotBlank()) Spec("Couleur", frame.color)
-            frame.sizeLabel?.let { Spec("Taille", "$it (verre □ pont, branche en mm)") }
+            frame.sizeLabel?.let { Spec("Taille (mm)", it) }
             Spec("Essayage virtuel", if (frame.has3dModel) "Disponible" else "Non disponible")
         }
     }
@@ -334,7 +342,7 @@ private fun ReviewsSection(
     onWriteReview: () -> Unit,
 ) {
     Column {
-        Text("Avis clients (${detail.frame.ratingCount})", style = MaterialTheme.typography.titleMedium)
+        Text("Avis clients (${detail.frame.ratingCount})", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         if (detail.reviews.isNotEmpty()) {
             RatingBreakdownView(RatingBreakdown.of(detail.reviews.map { it.rating }))

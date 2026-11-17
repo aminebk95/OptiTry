@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.RatingSummary
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
@@ -143,8 +144,8 @@ fun FrameCardView(
 @Composable
 fun ReasonChip(text: String, modifier: Modifier = Modifier) {
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MaterialTheme.extraColors.accentContainer,
+        contentColor = MaterialTheme.extraColors.onAccentContainer,
         shape = MaterialTheme.shapes.small,
         modifier = modifier,
     ) {

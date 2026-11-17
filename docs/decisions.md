@@ -447,3 +447,25 @@ La numérisation (add-frame) est réalisée en Phase 3b, avec l'intégration du 
 - Suppression du code mort (écran provisoire `ComingSoonScreen`, tests d'exemple du modèle
   Android Studio) ; aucun avertissement de compilation Kotlin.
 - README racine : installation pas à pas, comptes de démo, tests, limites assumées.
+
+## 13. Finitions de l'interface
+
+### D25 — Une couleur par rôle, échelle de texte réduite
+Revue écran par écran (hiérarchie, couleurs 60/30/10, typographie) : le corail servait à
+la fois à la sélection, aux actions, aux recommandations et au statut « En attente » (lu
+comme une erreur) ; 12 styles de texte et 3 graisses étaient utilisés.
+- **Couleurs** (`Theme.kt`) : `secondaryContainer` (que Material 3 utilise pour la
+  sélection : onglet actif, puces) passe en bleu-gris ; le corail devient une couleur
+  « accent » hors schéma, réservée à la mise en avant (raisons des recommandations,
+  invitation à noter) ; nouvelle couleur « warning » (ambre) pour ce qui attend
+  (commande en attente, stock faible, paiement de démonstration). Statuts : ambre = en
+  attente, bleu = en cours, vert = livrée, gris = annulée. Couleurs supplémentaires
+  fournies par `MaterialTheme.extraColors` (clair et sombre).
+- **Texte** : 4 tailles (22 / 16 / 14 / 12) et 2 graisses (Regular, SemiBold), plus 32
+  pour les chiffres héros. Les 15 styles Material restent utilisables mais retombent sur
+  ces tailles : la règle est tenue par le thème, pas par la discipline de chaque écran.
+- **Fiche article** : modèle en titre et marque au-dessus (plus dans la barre du haut) ;
+  pas d'étoiles vides sans avis ; taille « Verre 51 · Pont 19 · Branche 145 » au lieu du
+  marquage 51□19 145, dont le symbole ressemblait à un caractère manquant.
+- **Actions destructives** (annuler une commande) : texte rouge, plus jamais un bouton
+  qui ressemble à l'action principale.

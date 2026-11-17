@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.util.formatDate
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.frames.domain.model.FrameShape
@@ -39,8 +40,10 @@ import isimm.ing1x.projetsem.feature.orders.domain.model.PaymentStatus
 @Composable
 private fun statusColors(status: OrderStatus): Pair<Color, Color> {
     val c = MaterialTheme.colorScheme
+    val x = MaterialTheme.extraColors
+    // Ambre = à traiter, bleu = en cours, vert = livrée, gris = annulée.
     return when (status) {
-        OrderStatus.EN_ATTENTE -> c.secondaryContainer to c.onSecondaryContainer
+        OrderStatus.EN_ATTENTE -> x.warningContainer to x.onWarningContainer
         OrderStatus.CONFIRMEE, OrderStatus.PRETE, OrderStatus.EXPEDIEE -> c.primaryContainer to c.onPrimaryContainer
         OrderStatus.LIVREE -> c.tertiaryContainer to c.onTertiaryContainer
         OrderStatus.ANNULEE -> c.surfaceVariant to c.onSurfaceVariant
@@ -175,8 +178,8 @@ fun OrderSummaryContent(order: Order, showClient: Boolean) {
 @Composable
 fun DemoPaymentBanner(modifier: Modifier = Modifier) {
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MaterialTheme.extraColors.warningContainer,
+        contentColor = MaterialTheme.extraColors.onWarningContainer,
         shape = MaterialTheme.shapes.small,
         modifier = modifier.fillMaxWidth(),
     ) {

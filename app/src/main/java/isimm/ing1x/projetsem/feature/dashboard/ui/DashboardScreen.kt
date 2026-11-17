@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
@@ -189,9 +190,15 @@ private fun StatTile(
     highlighted: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val colors = CardDefaults.cardColors(
-        containerColor = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-    )
+    // Mise en évidence = commandes qui attendent l'opticien (ambre, comme le statut « En attente »).
+    val colors = if (highlighted) {
+        CardDefaults.cardColors(
+            containerColor = MaterialTheme.extraColors.warningContainer,
+            contentColor = MaterialTheme.extraColors.onWarningContainer,
+        )
+    } else {
+        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    }
     val content: @Composable () -> Unit = {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

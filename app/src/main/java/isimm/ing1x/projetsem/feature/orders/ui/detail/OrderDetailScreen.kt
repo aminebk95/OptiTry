@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.orders.ui.detail
 
+import androidx.compose.material3.ButtonDefaults
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -178,7 +179,7 @@ fun OrderDetailScreen(
             onDismissRequest = viewModel::dismissPendingStatus,
             title = { Text("Annuler cette commande ?") },
             text = { Text("Le client sera informé et le stock des articles sera restitué.") },
-            confirmButton = { TextButton(onClick = { viewModel.applyStatus(status) }) { Text("Annuler la commande") } },
+            confirmButton = { TextButton(onClick = { viewModel.applyStatus(status) }, colors = destructiveColors()) { Text("Annuler la commande") } },
             dismissButton = { TextButton(onClick = viewModel::dismissPendingStatus) { Text("Retour") } },
         )
     }
@@ -192,11 +193,22 @@ fun OrderDetailScreen(
                         (if (order?.paymentStatus == isimm.ing1x.projetsem.feature.orders.domain.model.PaymentStatus.PAYE) " et remboursée (simulation)." else ".")
                 )
             },
-            confirmButton = { TextButton(onClick = viewModel::cancel) { Text("Annuler la commande") } },
+            confirmButton = { TextButton(onClick = viewModel::cancel, colors = destructiveColors()) { Text("Annuler la commande") } },
             dismissButton = { TextButton(onClick = { viewModel.showCancelDialog(false) }) { Text("Retour") } },
         )
     }
     if (state.showPaySheet && order != null) PaySheet(order, state, viewModel)
+}
+
+/** Texte rouge : une action destructive ne doit pas ressembler à l'action principale. */
+@Composable
+private fun destructiveColors() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+
+@Composable
+private fun DestructiveButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, colors = destructiveColors(), modifier = Modifier.fillMaxWidth()) {
+        Text(label)
+    }
 }
 
 @Composable
@@ -206,9 +218,7 @@ private fun ActionsBar(order: Order, asShop: Boolean, isUpdating: Boolean, viewM
             OrderStatusFlow.nextStatuses(order).forEach { next ->
                 add {
                     if (next == OrderStatus.ANNULEE) {
-                        OutlinedButton(onClick = { viewModel.requestStatus(next) }, enabled = !isUpdating, modifier = Modifier.fillMaxWidth()) {
-                            Text(OrderStatusFlow.actionLabel(next))
-                        }
+                        DestructiveButton(OrderStatusFlow.actionLabel(next), enabled = !isUpdating) { viewModel.requestStatus(next) }
                     } else {
                         LoadingButton(OrderStatusFlow.actionLabel(next), { viewModel.requestStatus(next) }, isLoading = isUpdating)
                     }
@@ -220,9 +230,7 @@ private fun ActionsBar(order: Order, asShop: Boolean, isUpdating: Boolean, viewM
             }
             if (OrderStatusFlow.clientCanCancel(order.status)) {
                 add {
-                    OutlinedButton(onClick = { viewModel.showCancelDialog(true) }, enabled = !isUpdating, modifier = Modifier.fillMaxWidth()) {
-                        Text("Annuler la commande")
-                    }
+                    DestructiveButton("Annuler la commande", enabled = !isUpdating) { viewModel.showCancelDialog(true) }
                 }
             }
         }

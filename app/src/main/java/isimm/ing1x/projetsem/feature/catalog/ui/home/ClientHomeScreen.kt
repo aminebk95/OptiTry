@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.home
 
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,7 +22,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.feature.catalog.ui.components.FrameCardView
@@ -243,7 +244,10 @@ private fun RecommendationInfoDialog(onDismiss: () -> Unit) {
 @Composable
 private fun ToReviewCard(frames: List<FrameCard>, onReview: (FrameCard) -> Unit, modifier: Modifier = Modifier) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.extraColors.accentContainer,
+            contentColor = MaterialTheme.extraColors.onAccentContainer,
+        ),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -310,7 +314,12 @@ private fun FaceShapeCard(faceShape: FaceShape?, onAnalyze: () -> Unit, modifier
                 }
             }
             Spacer(Modifier.width(8.dp))
-            FilledTonalButton(onClick = onAnalyze) { Text(if (faceShape == null) "Analyser" else "Refaire") }
+            // Sans analyse : action principale. Avec : action secondaire, plus discrète.
+            if (faceShape == null) {
+                Button(onClick = onAnalyze) { Text("Analyser") }
+            } else {
+                OutlinedButton(onClick = onAnalyze) { Text("Refaire") }
+            }
         }
     }
 }

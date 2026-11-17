@@ -88,6 +88,35 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Photo du compte Google, aussi pour un compte EXISTANT (créé par e-mail) qui se
+-- connecte plus tard avec Google : Supabase met alors à jour raw_user_meta_data.
+-- La photo n'est remplacée que si le profil n'en a pas, ou s'il avait l'ancienne
+-- photo Google (Google change parfois l'URL).
+create or replace function public.sync_profile_avatar()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_new text := coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture');
+  v_old text := coalesce(old.raw_user_meta_data ->> 'avatar_url', old.raw_user_meta_data ->> 'picture');
+begin
+  if v_new is not null and v_new is distinct from v_old then
+    update public.profiles p
+       set avatar_url = v_new
+     where p.id = new.id
+       and (p.avatar_url is null or p.avatar_url = v_old);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_updated on auth.users;
+create trigger on_auth_user_updated
+  after update of raw_user_meta_data on auth.users
+  for each row execute function public.sync_profile_avatar();
+
 -- Choix du rôle, une seule fois. 'admin' ne peut pas être choisi.
 create or replace function public.choose_role(p_role public.user_role)
 returns public.profiles

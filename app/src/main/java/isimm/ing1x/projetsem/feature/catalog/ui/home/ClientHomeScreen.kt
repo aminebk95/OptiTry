@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.home
 
+import isimm.ing1x.projetsem.core.ui.components.UserAvatar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import androidx.compose.ui.draw.clip
 @Composable
 fun ClientHomeScreen(
     userName: String,
+    userPhotoUrl: String?,
     onOpenFrame: (String) -> Unit,
     onOpenCatalog: () -> Unit,
     onOpenShop: (String) -> Unit,
@@ -116,16 +118,21 @@ fun ClientHomeScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item {
-                        Column(Modifier.padding(horizontal = 16.dp)) {
-                            Text(
-                                "Bonjour${userName.substringBefore(' ').takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()} !",
-                                style = MaterialTheme.typography.headlineMedium,
-                            )
-                            Text(
-                                "Trouvez la monture qui vous va, essayez-la en direct.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        // Photo du compte (Google) à côté du « Bonjour », initiales sinon.
+                        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            UserAvatar(userName, userPhotoUrl, size = 48.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    "Bonjour${userName.substringBefore(' ').takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()} !",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                )
+                                Text(
+                                    "Trouvez la monture qui vous va, essayez-la en direct.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                     item { SearchShortcut(onOpenCatalog, Modifier.padding(horizontal = 16.dp)) }

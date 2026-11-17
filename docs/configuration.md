@@ -88,3 +88,10 @@ utilisateurs test (2.1).
 | « Échec de la vérification du compte Google » | Client ID dans Supabase ≠ client Web de l'app |
 
 Les changements côté Google peuvent mettre quelques minutes à s'appliquer.
+
+### 2.5 Photo de profil
+Avec Google, la photo du compte Gmail devient la photo de profil OptiTry : elle s'affiche
+à côté de « Bonjour » sur l'accueil et sur l'écran Profil (initiales sinon). Elle est
+recopiée dans `profiles.avatar_url` à l'inscription, et aussi quand un compte créé par
+e-mail se connecte ensuite avec Google (trigger `on_auth_user_updated`). Sur une base
+installée avant le 17/11/2026, exécuter une fois `supabase/fix-google-avatar.sql`.

@@ -90,6 +90,7 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
         composable<ClientHomeRoute> {
             ClientHomeScreen(
                 userName = profile.fullName,
+                userPhotoUrl = profile.avatarUrl,
                 onOpenFrame = openFrame,
                 onOpenCatalog = openCatalog,
                 onOpenShop = { shopId -> navController.navigate(CatalogRoute(shopId)) },

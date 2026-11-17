@@ -18,11 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Palette OptiTry : bleu « optique ». Pas de couleurs dynamiques (Material You)
-// pour garder une identité visuelle constante.
+// Palette OptiTry : bleu marine du logo (#021769). Pas de couleurs dynamiques
+// (Material You) pour garder une identité visuelle constante.
 //
 // Une couleur = un rôle (docs/decisions.md, D25) :
-//  - primary / primaryContainer : actions et éléments de marque ;
+//  - primary / primaryContainer : actions et éléments de marque (= couleur du logo) ;
 //  - secondary / secondaryContainer : SÉLECTION (onglet actif, puces, filtres) —
 //    c'est ce rôle que Material 3 donne à secondaryContainer ;
 //  - tertiary (vert) : succès (livrée, en stock, payé) ;
@@ -30,14 +30,14 @@ import androidx.compose.ui.unit.sp
 //  - accent (corail, OptiTryExtraColors) : mise en avant (recommandations) ;
 //  - warning (ambre, OptiTryExtraColors) : à surveiller (en attente, stock faible).
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF1E5A8A),
+    primary = Color(0xFF021769),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD2E4FF),
-    onPrimaryContainer = Color(0xFF001C37),
-    secondary = Color(0xFF526070),
+    primaryContainer = Color(0xFFDDE1FF),
+    onPrimaryContainer = Color(0xFF00105A),
+    secondary = Color(0xFF585E72),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD6E3F4),
-    onSecondaryContainer = Color(0xFF0F1D2A),
+    secondaryContainer = Color(0xFFDDE1F9),
+    onSecondaryContainer = Color(0xFF151B2C),
     tertiary = Color(0xFF2F6B52),
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFB2F0D2),
@@ -58,14 +58,14 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA0CAFD),
-    onPrimary = Color(0xFF003258),
-    primaryContainer = Color(0xFF00497D),
-    onPrimaryContainer = Color(0xFFD2E4FF),
-    secondary = Color(0xFFBAC8DB),
-    onSecondary = Color(0xFF243240),
-    secondaryContainer = Color(0xFF3A4857),
-    onSecondaryContainer = Color(0xFFD6E3F4),
+    primary = Color(0xFFB9C3FF),
+    onPrimary = Color(0xFF0B2181),
+    primaryContainer = Color(0xFF283B99),
+    onPrimaryContainer = Color(0xFFDDE1FF),
+    secondary = Color(0xFFC1C5DD),
+    onSecondary = Color(0xFF2A3042),
+    secondaryContainer = Color(0xFF414659),
+    onSecondaryContainer = Color(0xFFDDE1F9),
     tertiary = Color(0xFF96D4B6),
     onTertiary = Color(0xFF003826),
     tertiaryContainer = Color(0xFF14513B),

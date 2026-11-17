@@ -1,20 +1,32 @@
 package isimm.ing1x.projetsem.feature.auth.ui.components
 
+import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Storefront
@@ -23,85 +35,123 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import isimm.ing1x.projetsem.R
+
+/** Bleu marine du logo : fond du bandeau, identique en mode clair et sombre. */
+private val BrandNavy = Color(0xFF021769)
+private val OnBrand = Color.White
+private val OnBrandSoft = Color.White.copy(alpha = 0.8f)
 
 /**
- * En-tête des écrans d'authentification. Hiérarchie : le titre de l'écran est
- * l'élément principal (22 sp) ; la marque, plus discrète, l'introduit.
+ * Mise en page des écrans d'authentification : un bandeau bleu marine (le fond
+ * du logo) qui porte la marque et le titre, puis une carte blanche qui le
+ * chevauche et contient le formulaire.
  */
 @Composable
-fun AuthHeader(title: String, subtitle: String, showBrand: Boolean = true) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        if (showBrand) {
-            BrandMark()
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "OptiTry",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(24.dp))
-        }
-        Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** Logo : une paire de lunettes dessinée, dans un carré arrondi aux couleurs de la marque. */
-@Composable
-fun BrandMark(size: Dp = 72.dp) {
-    val ink = MaterialTheme.colorScheme.primary
-    Box(
-        contentAlignment = Alignment.Center,
+fun AuthLayout(
+    title: String,
+    subtitle: String,
+    onBack: (() -> Unit)? = null,
+    showBrand: Boolean = true,
+    bandExtra: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    LightStatusBarIcons()
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .size(size)
-            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(size * 0.3f)),
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .imePadding()
+            .verticalScroll(rememberScrollState()),
     ) {
-        Canvas(Modifier.size(size * 0.66f)) {
-            val s = this.size.width
-            val stroke = Stroke(width = s * 0.075f, cap = StrokeCap.Round)
-            val lensW = s * 0.38f
-            val lensH = s * 0.3f
-            val top = s * 0.38f
-            val radius = CornerRadius(s * 0.12f)
-            // Verres
-            drawRoundRect(ink, Offset(s * 0.05f, top), Size(lensW, lensH), radius, style = stroke)
-            drawRoundRect(ink, Offset(s * 0.57f, top), Size(lensW, lensH), radius, style = stroke)
-            // Pont
-            drawArc(
-                ink, startAngle = 200f, sweepAngle = 140f, useCenter = false,
-                topLeft = Offset(s * 0.41f, top - s * 0.02f), size = Size(s * 0.18f, s * 0.14f), style = stroke,
-            )
-            // Départ des branches
-            drawLine(ink, Offset(s * 0.06f, top + s * 0.03f), Offset(0f, top - s * 0.06f), stroke.width, StrokeCap.Round)
-            drawLine(ink, Offset(s * 0.94f, top + s * 0.03f), Offset(s, top - s * 0.06f), stroke.width, StrokeCap.Round)
+        // --- Bandeau ---
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BrandNavy, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                .statusBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, bottom = 72.dp),
+        ) {
+            if (onBack != null) {
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = OnBrand)
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(32.dp))
+            }
+            if (showBrand) {
+                Image(
+                    painterResource(R.drawable.optitry_glyph),
+                    contentDescription = "OptiTry",
+                    modifier = Modifier.size(88.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("OptiTry", style = MaterialTheme.typography.titleMedium, color = OnBrand)
+                Spacer(Modifier.height(24.dp))
+            }
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = OnBrand, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = OnBrandSoft, textAlign = TextAlign.Center)
+            bandExtra()
         }
+
+        // --- Carte du formulaire, qui remonte sur le bandeau ---
+        val cardShape = RoundedCornerShape(24.dp)
+        Column(
+            modifier = Modifier
+                .offset(y = (-48).dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                // Ombre douce teintée de marine (jamais de gris pur).
+                .shadow(24.dp, cardShape, ambientColor = BrandNavy.copy(alpha = 0.2f), spotColor = BrandNavy.copy(alpha = 0.2f))
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, cardShape)
+                .padding(24.dp),
+            content = content,
+        )
+        Spacer(Modifier.navigationBarsPadding())
     }
 }
 
-/** Trois atouts de l'application, pour l'écran de connexion. */
+/** Icônes de la barre d'état en blanc tant que l'écran (bandeau marine) est affiché. */
+@Composable
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = false
+        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
+    }
+}
+
+/** Trois atouts de l'application, affichés dans le bandeau de connexion. */
 @Composable
 fun AuthHighlights(modifier: Modifier = Modifier) {
     Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = modifier.fillMaxWidth()) {
@@ -118,12 +168,12 @@ private fun Highlight(icon: ImageVector, label: String) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(40.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp)),
+                .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = OnBrand, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = OnBrandSoft)
     }
 }
 
@@ -166,7 +216,7 @@ fun GoogleButton(onClick: () -> Unit, isLoading: Boolean, enabled: Boolean) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled && !isLoading,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
         modifier = Modifier.fillMaxWidth().height(52.dp),
     ) {

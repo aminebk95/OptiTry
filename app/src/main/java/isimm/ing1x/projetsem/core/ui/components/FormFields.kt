@@ -30,6 +30,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+/** Coins des champs : accordés aux cartes (24 dp) et aux boutons (pilule). */
+private val FieldShape = RoundedCornerShape(12.dp)
 
 /** Champ texte avec icône et message d'erreur sous le champ. */
 @Composable
@@ -53,6 +57,7 @@ fun FormTextField(
         isError = error != null,
         supportingText = error?.let { { Text(it) } },
         singleLine = true,
+        shape = FieldShape,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
         keyboardActions = KeyboardActions(onAny = { onImeAction() }),
@@ -92,6 +97,7 @@ fun PasswordTextField(
         isError = error != null,
         supportingText = (error ?: hint)?.let { { Text(it) } },
         singleLine = true,
+        shape = FieldShape,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onAny = { onImeAction() }),

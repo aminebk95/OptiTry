@@ -88,13 +88,26 @@ fun RegisterScreen(
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
             Column(Modifier.widthIn(max = 480.dp)) {
+                // Pas de logo ici : la flèche « Retour » situe déjà l'écran, et le
+                // formulaire, plus long, garde ainsi son bouton visible.
                 AuthHeader(
                     title = "Créer un compte",
                     subtitle = "Vous choisirez ensuite si vous êtes client ou opticien.",
+                    showBrand = false,
                 )
+                Spacer(Modifier.height(24.dp))
+
+                // Le plus rapide d'abord : un compte Google, sans mot de passe à inventer.
+                GoogleButton(
+                    onClick = { viewModel.signInWithGoogle(context) },
+                    isLoading = state.isGoogleLoading,
+                    enabled = !state.isBusy,
+                )
+                Spacer(Modifier.height(24.dp))
+                OrDivider("ou avec votre e-mail")
                 Spacer(Modifier.height(24.dp))
 
                 FormTextField(
@@ -105,7 +118,7 @@ fun RegisterScreen(
                     error = state.fullNameError,
                     enabled = !state.isBusy,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(12.dp))
                 FormTextField(
                     value = state.email,
                     onValueChange = viewModel::onEmailChange,
@@ -115,7 +128,7 @@ fun RegisterScreen(
                     enabled = !state.isBusy,
                     keyboardType = KeyboardType.Email,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(12.dp))
                 PasswordTextField(
                     value = state.password,
                     onValueChange = viewModel::onPasswordChange,
@@ -123,8 +136,9 @@ fun RegisterScreen(
                     error = state.passwordError,
                     enabled = !state.isBusy,
                     imeAction = ImeAction.Next,
+                    hint = "Au moins ${CredentialsValidator.MIN_PASSWORD_LENGTH} caractères, lettres et chiffres",
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(12.dp))
                 PasswordTextField(
                     value = state.confirmation,
                     onValueChange = viewModel::onConfirmationChange,
@@ -136,19 +150,13 @@ fun RegisterScreen(
                         viewModel.signUp()
                     },
                 )
-                Text(
-                    "Au moins ${CredentialsValidator.MIN_PASSWORD_LENGTH} caractères, avec des lettres et des chiffres.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                )
 
                 state.errorMessage?.let {
                     Spacer(Modifier.height(12.dp))
                     ErrorBanner(it)
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 LoadingButton(
                     text = "Créer mon compte",
                     onClick = {
@@ -158,14 +166,6 @@ fun RegisterScreen(
                     isLoading = state.isLoading,
                     enabled = !state.isBusy,
                 )
-                Spacer(Modifier.height(16.dp))
-                OrDivider()
-                Spacer(Modifier.height(16.dp))
-                GoogleButton(
-                    onClick = { viewModel.signInWithGoogle(context) },
-                    isLoading = state.isGoogleLoading,
-                    enabled = !state.isBusy,
-                )
 
                 Spacer(Modifier.height(16.dp))
                 Row(
@@ -173,7 +173,11 @@ fun RegisterScreen(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text("Déjà inscrit ?", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Déjà inscrit ?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     TextButton(onClick = onBack, enabled = !state.isBusy) { Text("Se connecter") }
                 }
             }

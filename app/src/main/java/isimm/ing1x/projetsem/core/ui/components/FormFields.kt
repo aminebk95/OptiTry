@@ -71,6 +71,8 @@ fun PasswordTextField(
     enabled: Boolean = true,
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: () -> Unit = {},
+    /** Aide affichée sous le champ quand il n'y a pas d'erreur (ex. règle du mot de passe). */
+    hint: String? = null,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
@@ -88,7 +90,7 @@ fun PasswordTextField(
         },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = (error ?: hint)?.let { { Text(it) } },
         singleLine = true,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),

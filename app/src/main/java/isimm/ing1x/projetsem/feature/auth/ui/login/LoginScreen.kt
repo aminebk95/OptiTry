@@ -32,6 +32,7 @@ import isimm.ing1x.projetsem.core.ui.components.FormTextField
 import isimm.ing1x.projetsem.core.ui.components.LoadingButton
 import isimm.ing1x.projetsem.core.ui.components.PasswordTextField
 import isimm.ing1x.projetsem.feature.auth.ui.components.AuthHeader
+import isimm.ing1x.projetsem.feature.auth.ui.components.AuthHighlights
 import isimm.ing1x.projetsem.feature.auth.ui.components.ErrorBanner
 import isimm.ing1x.projetsem.feature.auth.ui.components.GoogleButton
 import isimm.ing1x.projetsem.feature.auth.ui.components.OrDivider
@@ -61,6 +62,8 @@ fun LoginScreen(
                     title = "Bon retour !",
                     subtitle = "Connectez-vous pour essayer et commander vos lunettes.",
                 )
+                Spacer(Modifier.height(24.dp))
+                AuthHighlights()
                 Spacer(Modifier.height(32.dp))
 
                 FormTextField(
@@ -72,7 +75,7 @@ fun LoginScreen(
                     enabled = !state.isBusy,
                     keyboardType = KeyboardType.Email,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 PasswordTextField(
                     value = state.password,
                     onValueChange = viewModel::onPasswordChange,
@@ -87,11 +90,11 @@ fun LoginScreen(
                 )
 
                 state.errorMessage?.let {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(12.dp))
                     ErrorBanner(it)
                 }
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 LoadingButton(
                     text = "Se connecter",
                     onClick = {
@@ -101,9 +104,9 @@ fun LoginScreen(
                     isLoading = state.isLoading,
                     enabled = !state.isBusy,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
                 OrDivider()
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
                 GoogleButton(
                     onClick = { viewModel.signInWithGoogle(context) },
                     isLoading = state.isGoogleLoading,
@@ -116,7 +119,11 @@ fun LoginScreen(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text("Pas encore de compte ?", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Pas encore de compte ?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     TextButton(onClick = onNavigateToRegister, enabled = !state.isBusy) {
                         Text("Créer un compte")
                     }

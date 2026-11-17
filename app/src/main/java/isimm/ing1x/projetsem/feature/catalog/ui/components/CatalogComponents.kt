@@ -36,7 +36,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import androidx.compose.ui.unit.dp
 import isimm.ing1x.projetsem.core.ui.theme.extraColors
-import isimm.ing1x.projetsem.core.ui.components.RatingSummary
+import isimm.ing1x.projetsem.core.ui.components.StarColor
+import isimm.ing1x.projetsem.core.ui.components.formatRating
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
@@ -56,87 +65,126 @@ fun FrameCardView(
 ) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         modifier = modifier,
     ) {
-        Box {
+        // Photo dans un cadre arrondi, en retrait du bord de la carte.
+        Box(Modifier.padding(8.dp)) {
             FrameThumbnail(
                 imageUrl = card.thumbnailUrl,
                 shape = card.shape,
                 contentDescription = card.displayName,
-                modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+                modifier = Modifier.fillMaxWidth().aspectRatio(5f / 4f).clip(RoundedCornerShape(14.dp)),
             )
-            FilledIconToggleButton(
-                checked = isFavorite,
-                onCheckedChange = { onToggleFavorite() },
-                colors = IconButtonDefaults.filledIconToggleButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    checkedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                    checkedContentColor = Color(0xFFD1495B),
-                ),
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(36.dp),
-            ) {
-                Icon(
-                    if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
-                    modifier = Modifier.size(20.dp).bounceWhenActivated(isFavorite),
+            FavoriteButton(
+                isFavorite = isFavorite,
+                onToggle = onToggleFavorite,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            )
+            if (card.has3dModel == true) {
+                ImageBadge(
+                    text = "3D",
+                    icon = Icons.Outlined.ViewInAr,
+                    container = MaterialTheme.colorScheme.primary,
+                    content = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
                 )
             }
-            if (card.has3dModel == true) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-                ) {
-                    Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ViewInAr, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Text(" Essayable", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
             if (card.isOutOfStock) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.small,
+                ImageBadge(
+                    text = "Rupture",
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    content = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                ) {
-                    Text("Rupture", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                }
+                )
             }
         }
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+            // Hiérarchie : le modèle d'abord, puis le contexte (marque, boutique).
+            Text(card.model, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                card.brand,
-                style = MaterialTheme.typography.labelMedium,
+                listOfNotNull(card.brand, card.shopName).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(card.model, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     formatPrice(card.price),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
-                RatingSummary(card.ratingAvg, card.ratingCount)
-            }
-            card.shopName?.let {
-                Text(
-                    "$it · ${card.shopCity.orEmpty()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Sans avis : rien (une mention « pas d'avis » encombrait la ligne du prix).
+                if (card.ratingCount > 0) RatingPill(card.ratingAvg)
             }
             reason?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 ReasonChip(it)
             }
+        }
+    }
+}
+
+/** Cœur dans une pastille blanche ronde, posé sur une photo. */
+@Composable
+fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, size: Dp = 36.dp) {
+    FilledIconToggleButton(
+        checked = isFavorite,
+        onCheckedChange = { onToggle() },
+        colors = IconButtonDefaults.filledIconToggleButtonColors(
+            containerColor = Color.White,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = Color.White,
+            checkedContentColor = FavoriteRed,
+        ),
+        modifier = modifier.size(size),
+    ) {
+        Icon(
+            if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
+            modifier = Modifier.size(size * 0.55f).bounceWhenActivated(isFavorite),
+        )
+    }
+}
+
+/** Rouge des favoris (cœur), commun à toute l'application. */
+val FavoriteRed = Color(0xFFD1495B)
+
+@Composable
+private fun ImageBadge(
+    text: String,
+    container: Color,
+    content: Color,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Surface(color = container, contentColor = content, shape = CircleShape, modifier = modifier) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.let {
+                Icon(it, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+/** Note compacte en pastille : « ★ 4,6 ». */
+@Composable
+fun RatingPill(ratingAvg: Double, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.extraColors.warningContainer.copy(alpha = 0.6f), shape = CircleShape, modifier = modifier) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Star, contentDescription = null, tint = StarColor, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(2.dp))
+            Text(
+                formatRating(ratingAvg),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.extraColors.onWarningContainer,
+                modifier = Modifier.semantics { contentDescription = "Note : ${formatRating(ratingAvg)} sur 5" },
+            )
         }
     }
 }

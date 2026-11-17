@@ -74,6 +74,10 @@ import isimm.ing1x.projetsem.core.util.formatDate
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameDetail
 import isimm.ing1x.projetsem.feature.catalog.ui.components.FrameCardView
+import isimm.ing1x.projetsem.feature.catalog.ui.components.FavoriteButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import isimm.ing1x.projetsem.feature.catalog.ui.components.SectionHeader
 import isimm.ing1x.projetsem.feature.catalog.ui.components.ShopLogo
 import isimm.ing1x.projetsem.feature.frames.domain.model.Frame
@@ -135,19 +139,23 @@ fun FrameDetailScreen(
                 // Pas de titre : marque et modèle sont dans l'en-tête, sous la photo.
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
+                    FilledIconButton(
+                        onClick = onBack,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.padding(start = 8.dp).size(44.dp),
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
                 },
                 actions = {
                     if (detail != null) {
-                        val isFavorite = detail.frame.id in favorites
-                        IconButton(onClick = { viewModel.toggleFavorite() }) {
-                            Icon(
-                                if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
-                                tint = if (isFavorite) Color(0xFFD1495B) else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.bounceWhenActivated(isFavorite),
-                            )
-                        }
+                        FavoriteButton(
+                            isFavorite = detail.frame.id in favorites,
+                            onToggle = { viewModel.toggleFavorite() },
+                            size = 44.dp,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -211,29 +219,38 @@ fun FrameDetailScreen(
     }
 }
 
+/** Photos dans une grande carte blanche arrondie, points de pagination dessous. */
 @Composable
 private fun PhotoPager(frame: Frame) {
     val photos = frame.photos
+    val frameModifier = Modifier
+        .padding(horizontal = 16.dp)
+        .fillMaxWidth()
+        .aspectRatio(4f / 3f)
+        .clip(MaterialTheme.shapes.large)
+        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        .padding(8.dp)
+        .clip(RoundedCornerShape(18.dp))
     if (photos.isEmpty()) {
-        FrameThumbnail(null, frame.shape, frame.displayName, Modifier.fillMaxWidth().aspectRatio(16f / 10f))
+        FrameThumbnail(null, frame.shape, frame.displayName, frameModifier)
         return
     }
     val pager = rememberPagerState { photos.size }
-    Box {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 10f)) { page ->
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalPager(state = pager, modifier = frameModifier) { page ->
             FrameThumbnail(photos[page].url, frame.shape, "Photo ${page + 1} sur ${photos.size}", Modifier.fillMaxSize())
         }
         if (photos.size > 1) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp),
-            ) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(photos.size) { i ->
+                    val active = i == pager.currentPage
                     Box(
                         Modifier
-                            .size(if (i == pager.currentPage) 10.dp else 7.dp)
+                            .height(6.dp)
+                            .width(if (active) 20.dp else 6.dp)
                             .clip(CircleShape)
-                            .background(if (i == pager.currentPage) Color.White else Color.White.copy(alpha = 0.5f)),
+                            .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     )
                 }
             }
@@ -275,7 +292,10 @@ private fun Header(detail: FrameDetail) {
 
 @Composable
 private fun SpecsCard(frame: Frame) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Caractéristiques", style = MaterialTheme.typography.titleMedium)
             Spec("Forme", frame.shape.label)
@@ -377,18 +397,22 @@ private fun ReviewsSection(
 /** Barre du bas : prix, « Essayer » et « Ajouter au panier ». */
 @Composable
 private fun BuyBar(frame: Frame, isAdding: Boolean, onTryOn: () -> Unit, onAddToCart: () -> Unit) {
-    Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shadowElevation = 12.dp,
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Prix", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(formatPrice(frame.price), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             }
             if (frame.has3dModel) {
-                OutlinedButton(onClick = onTryOn, modifier = Modifier.height(48.dp)) {
+                OutlinedButton(onClick = onTryOn, modifier = Modifier.height(52.dp)) {
                     Icon(Icons.Outlined.ViewInAr, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Essayer")
@@ -397,7 +421,7 @@ private fun BuyBar(frame: Frame, isAdding: Boolean, onTryOn: () -> Unit, onAddTo
             Button(
                 onClick = onAddToCart,
                 enabled = frame.stock > 0 && !isAdding,
-                modifier = Modifier.height(48.dp),
+                modifier = Modifier.height(52.dp),
             ) {
                 Icon(Icons.Outlined.AddShoppingCart, contentDescription = null)
                 Spacer(Modifier.width(6.dp))

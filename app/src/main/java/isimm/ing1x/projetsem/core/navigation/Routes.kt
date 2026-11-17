@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 // --- Espace client
 @Serializable object ClientHomeRoute
 /** Catalogue, éventuellement filtré sur une boutique ou « adapté à mon visage » (après l'analyse). */
-@Serializable data class CatalogRoute(val shopId: String? = null, val faceMatch: Boolean = false)
+/** [shape] : nom d'une FrameShape pour ouvrir le catalogue déjà filtré (accueil « Par forme »). */
+@Serializable data class CatalogRoute(val shopId: String? = null, val faceMatch: Boolean = false, val shape: String? = null)
 @Serializable object FavoritesRoute
 @Serializable object CartRoute
 @Serializable data class FrameDetailRoute(val frameId: String)

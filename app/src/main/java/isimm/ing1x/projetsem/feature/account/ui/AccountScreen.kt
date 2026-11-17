@@ -18,6 +18,10 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,16 +47,33 @@ import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
 
 /** Compte de l'utilisateur connecté (commun aux deux rôles) + déconnexion. */
 @Composable
-fun AccountScreen(profile: Profile, onSignOut: () -> Unit, onOpenOrders: (() -> Unit)? = null) {
+fun AccountScreen(
+    profile: Profile,
+    onSignOut: () -> Unit,
+    onOpenOrders: (() -> Unit)? = null,
+    /** Non nul quand le profil est ouvert depuis l'accueil (client) plutôt que comme onglet. */
+    onBack: (() -> Unit)? = null,
+) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
     ) {
+        if (onBack != null) {
+            FilledIconButton(
+                onClick = onBack,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier.align(Alignment.Start).size(44.dp),
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
+        }
         Spacer(Modifier.height(16.dp))
         UserAvatar(profile.fullName, profile.avatarUrl, size = 88.dp)
         Spacer(Modifier.height(12.dp))

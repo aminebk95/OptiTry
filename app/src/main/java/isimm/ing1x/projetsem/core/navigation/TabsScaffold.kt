@@ -1,19 +1,38 @@
 package isimm.ing1x.projetsem.core.navigation
 
-import isimm.ing1x.projetsem.core.ui.components.bounceOnIncrease
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -22,6 +41,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import isimm.ing1x.projetsem.R
+import isimm.ing1x.projetsem.core.ui.components.bounceOnIncrease
 
 /** Onglet de la barre de navigation du bas. */
 data class TopLevelTab(
@@ -31,9 +52,12 @@ data class TopLevelTab(
     val selectedIcon: ImageVector,
 )
 
+/** Bouton central de la barre (logo OptiTry), ex. « Analyser mon visage ». */
+data class CenterAction(val label: String, val onClick: (NavHostController) -> Unit)
+
 /**
- * Squelette commun aux espaces client et opticien : barre d'onglets en bas
- * + NavHost. Chaque onglet conserve son état quand on change d'onglet.
+ * Squelette commun aux espaces client et opticien : barre d'onglets flottante
+ * en bas + NavHost. Chaque onglet conserve son état quand on change d'onglet.
  */
 @Composable
 fun TabsScaffold(
@@ -42,6 +66,7 @@ fun TabsScaffold(
     navController: NavHostController = rememberNavController(),
     /** Pastille numérique par onglet (clé = route), ex. nombre d'articles du panier. */
     badges: Map<Any, Int> = emptyMap(),
+    centerAction: CenterAction? = null,
     builder: NavGraphBuilder.(NavHostController) -> Unit,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -53,30 +78,20 @@ fun TabsScaffold(
 
     Scaffold(
         bottomBar = {
-            if (onTabScreen) NavigationBar {
-                tabs.forEach { tab ->
-                    val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            val count = badges[tab.route] ?: 0
-                            BadgedBox(
-                                badge = { if (count > 0) Badge { Text("$count") } },
-                                modifier = Modifier.bounceOnIncrease(count),
-                            ) {
-                                Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
-                            }
-                        },
-                        label = { Text(tab.label) },
-                    )
-                }
+            if (onTabScreen) {
+                FloatingTabBar(
+                    tabs = tabs,
+                    currentDestination = currentDestination,
+                    badges = badges,
+                    onSelect = { tab ->
+                        navController.navigate(tab.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    centerAction = centerAction?.let { action -> action.label to { action.onClick(navController) } },
+                )
             }
         },
     ) { padding ->
@@ -89,5 +104,85 @@ fun TabsScaffold(
         ) {
             builder(navController)
         }
+    }
+}
+
+/**
+ * Barre en pilule blanche qui flotte au-dessus du fond : icônes seules (le nom
+ * de l'onglet est lu par TalkBack), onglet actif dans une pastille bleutée,
+ * bouton central plein aux couleurs de la marque.
+ */
+@Composable
+private fun FloatingTabBar(
+    tabs: List<TopLevelTab>,
+    currentDestination: NavDestination?,
+    badges: Map<Any, Int>,
+    onSelect: (TopLevelTab) -> Unit,
+    centerAction: Pair<String, () -> Unit>?,
+) {
+    val navy = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .shadow(20.dp, CircleShape, ambientColor = navy.copy(alpha = 0.18f), spotColor = navy.copy(alpha = 0.18f))
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                .padding(horizontal = 8.dp),
+        ) {
+            val middle = tabs.size / 2
+            tabs.forEachIndexed { index, tab ->
+                if (centerAction != null && index == middle) CenterButton(centerAction.first, centerAction.second)
+                val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+                TabButton(tab, selected, badges[tab.route] ?: 0) { onSelect(tab) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabButton(tab: TopLevelTab, selected: Boolean, count: Int, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerLowest)
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+            .semantics { contentDescription = tab.label },
+    ) {
+        BadgedBox(
+            badge = { if (count > 0) Badge { Text("$count") } },
+            modifier = Modifier.bounceOnIncrease(count),
+        ) {
+            Icon(
+                if (selected) tab.selectedIcon else tab.icon,
+                contentDescription = null,
+                tint = if (selected) colors.primary else colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CenterButton(label: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+    ) {
+        Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(30.dp))
     }
 }

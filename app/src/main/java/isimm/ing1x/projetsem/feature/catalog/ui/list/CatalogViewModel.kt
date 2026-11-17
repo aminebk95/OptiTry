@@ -47,13 +47,18 @@ data class CatalogUiState(
 class CatalogViewModel(
     initialShopId: String?,
     initialFaceMatch: Boolean,
+    initialShape: FrameShape?,
     private val authRepository: AuthRepository,
     private val catalogRepository: CatalogRepository,
     private val favoritesRepository: FavoritesRepository,
     private val faceProfileRepository: FaceProfileRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CatalogUiState(filters = CatalogFilters(shopId = initialShopId, faceMatchOnly = initialFaceMatch)))
+    private val _uiState = MutableStateFlow(CatalogUiState(filters = CatalogFilters(
+        shopId = initialShopId,
+        faceMatchOnly = initialFaceMatch,
+        shapes = setOfNotNull(initialShape),
+    )))
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
 
     val favoriteIds: StateFlow<Set<String>> = favoritesRepository.favoriteIds
@@ -130,7 +135,11 @@ class CatalogViewModel(
             initializer {
                 val route = createSavedStateHandle().toRoute<CatalogRoute>()
                 val c = appContainer()
-                CatalogViewModel(route.shopId, route.faceMatch, c.authRepository, c.catalogRepository, c.favoritesRepository, c.faceProfileRepository)
+                CatalogViewModel(
+                    route.shopId,
+                    route.faceMatch,
+                    FrameShape.entries.firstOrNull { it.name == route.shape },
+                    c.authRepository, c.catalogRepository, c.favoritesRepository, c.faceProfileRepository)
             }
         }
     }

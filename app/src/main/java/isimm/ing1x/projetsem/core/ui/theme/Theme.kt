@@ -42,14 +42,16 @@ private val LightColors = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFB2F0D2),
     onTertiaryContainer = Color(0xFF002114),
-    background = Color(0xFFF8F9FC),
+    // Fond gris clair + cartes blanches (surfaceContainerLow/Lowest) : les cartes
+    // se détachent du fond sans bordure ni ombre marquée.
+    background = Color(0xFFF1F2F6),
     onBackground = Color(0xFF191C20),
-    surface = Color(0xFFF8F9FC),
+    surface = Color(0xFFF1F2F6),
     onSurface = Color(0xFF191C20),
     surfaceVariant = Color(0xFFDFE2EB),
     onSurfaceVariant = Color(0xFF43474E),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF2F3F7),
+    surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFECEEF2),
     surfaceContainerHigh = Color(0xFFE6E8EC),
     surfaceContainerHighest = Color(0xFFE1E2E6),
@@ -153,7 +155,7 @@ private val OptiTryTypography = Typography(
 
 private val OptiTryShapes = Shapes(
     small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp), // cartes (Card utilise « medium »)
     large = RoundedCornerShape(24.dp),
 )
 

@@ -52,7 +52,8 @@ private val clientTabs = listOf(
     TopLevelTab(CatalogRoute(), "Catalogue", Icons.Outlined.Search, Icons.Filled.Search),
     TopLevelTab(FavoritesRoute, "Favoris", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite),
     TopLevelTab(CartRoute, "Panier", Icons.Outlined.ShoppingCart, Icons.Filled.ShoppingCart),
-    TopLevelTab(AccountRoute, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
+    // Pas d'onglet « Profil » : on l'ouvre en touchant l'avatar de l'accueil, ce
+    // qui laisse 2 onglets de chaque côté du bouton central (logo).
 )
 
 private val opticienTabs = listOf(
@@ -75,6 +76,8 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
         tabs = clientTabs,
         startDestination = ClientHomeRoute,
         badges = mapOf(CartRoute to cartCount),
+        // Bouton central (logo) : l'analyse du visage, fonction phare de l'application.
+        centerAction = CenterAction("Analyser mon visage") { it.navigate(FaceAnalysisRoute) },
     ) { navController ->
         val openFrame: (String) -> Unit = { id -> navController.navigate(FrameDetailRoute(id)) }
         // Ouvre un onglet comme un clic dans la barre (état de chaque onglet conservé).
@@ -95,6 +98,9 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
                 onOpenCatalog = openCatalog,
                 onOpenShop = { shopId -> navController.navigate(CatalogRoute(shopId)) },
                 onAnalyzeFace = { navController.navigate(FaceAnalysisRoute) },
+                onOpenShape = { shape -> navController.navigate(CatalogRoute(shape = shape.name)) },
+                onOpenOrders = { navController.navigate(MyOrdersRoute) },
+                onOpenProfile = { navController.navigate(AccountRoute) },
             )
         }
         composable<CatalogRoute> { CatalogScreen(onOpenFrame = openFrame) }
@@ -121,7 +127,12 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
         }
         composable<OrderDetailRoute> { OrderDetailScreen(onBack = { navController.popBackStack() }) }
         composable<AccountRoute> {
-            AccountScreen(profile = profile, onSignOut = onSignOut, onOpenOrders = { navController.navigate(MyOrdersRoute) })
+            AccountScreen(
+                profile = profile,
+                onSignOut = onSignOut,
+                onOpenOrders = { navController.navigate(MyOrdersRoute) },
+                onBack = { navController.popBackStack() },
+            )
         }
         composable<FrameDetailRoute> {
             FrameDetailScreen(

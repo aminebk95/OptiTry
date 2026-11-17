@@ -28,6 +28,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -203,23 +207,32 @@ private fun CartLineRow(
 
 @Composable
 private fun QuantityStepper(quantity: Int, max: Int, enabled: Boolean, onChange: (Int) -> Unit) {
-    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onChange(quantity - 1) }, enabled = enabled, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.Remove, contentDescription = "Diminuer la quantité", modifier = Modifier.size(18.dp))
-            }
-            Text("$quantity", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 6.dp))
-            IconButton(onClick = { onChange(quantity + 1) }, enabled = enabled && quantity < max, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.Add, contentDescription = "Augmenter la quantité", modifier = Modifier.size(18.dp))
-            }
+    // « – » cerclé (action secondaire), « + » plein (action principale).
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedIconButton(onClick = { onChange(quantity - 1) }, enabled = enabled, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Outlined.Remove, contentDescription = "Diminuer la quantité", modifier = Modifier.size(16.dp))
+        }
+        Text(
+            "$quantity",
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(32.dp),
+        )
+        FilledIconButton(onClick = { onChange(quantity + 1) }, enabled = enabled && quantity < max, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Outlined.Add, contentDescription = "Augmenter la quantité", modifier = Modifier.size(16.dp))
         }
     }
 }
 
 @Composable
 private fun CheckoutBar(summary: CartSummary, onCheckout: () -> Unit) {
-    Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 8.dp,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Total (${summary.itemCount} article${if (summary.itemCount > 1) "s" else ""})", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Text(formatPrice(summary.total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)

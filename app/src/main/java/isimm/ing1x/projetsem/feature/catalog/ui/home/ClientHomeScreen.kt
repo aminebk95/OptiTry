@@ -61,6 +61,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import isimm.ing1x.projetsem.feature.frames.domain.model.FrameShape
+import isimm.ing1x.projetsem.feature.frames.ui.components.FrameShapeIllustration
 
 /** Accueil client : recommandations expliquées, nouveautés, boutiques. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,6 +82,9 @@ fun ClientHomeScreen(
     onOpenCatalog: () -> Unit,
     onOpenShop: (String) -> Unit,
     onAnalyzeFace: () -> Unit,
+    onOpenShape: (FrameShape) -> Unit,
+    onOpenOrders: () -> Unit,
+    onOpenProfile: () -> Unit,
     viewModel: ClientHomeViewModel = viewModel(factory = ClientHomeViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -120,22 +133,43 @@ fun ClientHomeScreen(
                     item {
                         // Photo du compte (Google) à côté du « Bonjour », initiales sinon.
                         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            UserAvatar(userName, userPhotoUrl, size = 48.dp)
+                            // L'avatar ouvre le profil (il n'y a pas d'onglet « Profil »).
+                            UserAvatar(
+                                userName,
+                                userPhotoUrl,
+                                size = 52.dp,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClickLabel = "Ouvrir mon profil", onClick = onOpenProfile),
+                            )
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(
                                     "Bonjour${userName.substringBefore(' ').takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()} !",
                                     style = MaterialTheme.typography.headlineMedium,
                                 )
                                 Text(
-                                    "Trouvez la monture qui vous va, essayez-la en direct.",
+                                    "Bienvenue chez vos opticiens",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            RoundIconButton(Icons.AutoMirrored.Outlined.ReceiptLong, "Mes commandes", onOpenOrders)
                         }
                     }
                     item { SearchShortcut(onOpenCatalog, Modifier.padding(horizontal = 16.dp)) }
+                    item {
+                        Column {
+                            SectionHeader("Explorer par forme", modifier = Modifier.padding(horizontal = 16.dp))
+                            Spacer(Modifier.height(12.dp))
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(FrameShape.entries) { shape -> ShapeChip(shape) { onOpenShape(shape) } }
+                            }
+                        }
+                    }
                     if (state.toReview.isNotEmpty()) {
                         item {
                             ToReviewCard(
@@ -202,7 +236,7 @@ fun ClientHomeScreen(
                     if (state.shops.isNotEmpty()) {
                         item { SectionHeader("Nos opticiens", modifier = Modifier.padding(horizontal = 16.dp)) }
                         items(state.shops, key = { it.id }) { shop ->
-                            OutlinedCard(
+                            Card(
                                 onClick = { onOpenShop(shop.id) },
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             ) {
@@ -283,18 +317,55 @@ private fun ToReviewCard(frames: List<FrameCard>, onReview: (FrameCard) -> Unit,
     }
 }
 
+/** Recherche en pilule blanche ; ouvre le catalogue. */
 @Composable
 private fun SearchShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        shape = CircleShape,
+        modifier = modifier.fillMaxWidth().height(56.dp),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, contentDescription = null)
             Spacer(Modifier.width(12.dp))
             Text("Rechercher une marque, un modèle…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Bouton rond blanc (en-tête de l'accueil). */
+@Composable
+private fun RoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        modifier = Modifier.size(48.dp),
+    ) {
+        Icon(icon, contentDescription = label)
+    }
+}
+
+/** Pastille « forme de monture » : dessin de la forme dans un rond + nom. */
+@Composable
+private fun ShapeChip(shape: FrameShape, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        shape = CircleShape,
+    ) {
+        Row(Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                FrameShapeIllustration(shape, Modifier.size(32.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(shape.label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

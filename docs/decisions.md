@@ -483,3 +483,24 @@ le cœur rebondit quand on ajoute un favori.
   les commandes arrivent l'un après l'autre.
 - Pas d'animation décorative ailleurs ; si les animations sont désactivées dans Android,
   Compose les rend instantanées.
+
+### D27 — Photos de démonstration rendues depuis les modèles 3D
+Le catalogue de démo n'avait aucune photo (même dessin pour toutes les montures). Faute
+de photos de vraies montures sous licence, les photos sont des **rendus des modèles 3D
+de l'essayage** : l'image du catalogue est exactement ce que le client essaie.
+- `tryon/tools/render-photos.*` (outil de développement, hors build) : même chargeur et
+  mêmes matériaux que l'essayage, mise en scène identique pour tout le catalogue (fond
+  uni clair, éclairage studio, ombre douce, monture à 78 % de la largeur), 2 vues :
+  trois quarts et face. `npm run demo-photos` (Chrome/Edge sans interface) écrit
+  `supabase/demo-photos/*.webp` (40 images, 0,8 Mo).
+- `supabase/upload-demo-photos.mjs` les envoie dans Storage en se connectant comme chaque
+  opticien de démo (aucune clé secrète : la RLS s'applique). `seed.sql` ne rattache les
+  photos que si les fichiers existent : jamais d'image cassée.
+- Seuls les 3 modèles importés (.glb) sont réalistes ; les modèles générés par le code
+  font « jouet » en gros plan. Les 20 montures de démo utilisent donc les 3 .glb, avec
+  une couleur que le modèle sait afficher (choix validé : réalisme plutôt que variété des
+  formes ; la démo compte surtout des montures rectangulaires, wayfarer et aviateur).
+- Correctif de l'essayage trouvé en route : un .glb sans matériau nommé « frame »
+  ignorait la couleur (Marina « Bleu » s'affichait noire). `GlassesConfig.frameMaterials`
+  désigne les matériaux de la monture (modèle titane) ; le modèle noir, à texture
+  unique, n'est proposé qu'en noir.

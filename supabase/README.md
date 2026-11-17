@@ -79,3 +79,16 @@ Le message commence par un code, que l'application traduit en français :
 `NON_AUTHENTIFIE`, `ROLE_INVALIDE`, `ROLE_DEJA_DEFINI`, `ROLE_CLIENT_REQUIS`,
 `ROLE_OPTICIEN_REQUIS`, `PANIER_VIDE`, `ADRESSE_REQUISE`, `ARTICLE_INDISPONIBLE`,
 `STOCK_INSUFFISANT`, `COMMANDE_INTROUVABLE`, `ACCES_REFUSE`, `TRANSITION_INTERDITE`.
+
+## Photos de démonstration (facultatif, une fois)
+
+Les montures de démo ont des photos rendues à partir de leurs modèles 3D
+(`demo-photos/`, décision D27). Pour les mettre en ligne, après `seed.sql` :
+
+```bash
+node supabase/upload-demo-photos.mjs     # depuis la racine du projet
+```
+
+puis relancer `seed.sql`. Le script se connecte comme les opticiens de démo et
+n'utilise que la clé publique de `local.properties`. Pour refaire les rendus
+(nouveau modèle ou nouvelle couleur) : `cd tryon && npm run demo-photos`.

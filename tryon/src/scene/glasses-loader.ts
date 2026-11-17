@@ -56,6 +56,10 @@ export interface GlassesConfig {
   /** Multiplicateur de taille supplémentaire pour un .glb (défaut 1), en
    * dernier recours si la mesure automatique de la face avant se trompe. */
   glbSizeAdjust?: number;
+  /** Noms des matériaux du .glb qui forment la monture (recolorés par
+   * setColor). Par défaut : un matériau nommé "frame". Utile pour un fichier
+   * dont les matériaux ont des noms d'export arbitraires ("SVGMat"...). */
+  frameMaterials?: string[];
   colors: string[]; // couleurs disponibles (hex)
 }
 
@@ -94,6 +98,10 @@ function applyRenderOrder(root: Object3D): void {
   root.traverse((obj) => {
     obj.renderOrder = GLASSES_RENDER_ORDER;
   });
+}
+
+function isFrameMaterial(name: string, config: GlassesConfig): boolean {
+  return config.frameMaterials ? config.frameMaterials.includes(name) : FRAME_MATERIAL_PATTERN.test(name);
 }
 
 function isLensMesh(obj: Object3D): obj is Mesh {
@@ -251,7 +259,7 @@ export async function loadGlasses(config: GlassesConfig): Promise<LoadedGlasses>
     }
     if (isLensMesh(obj)) {
       lensMeshes.push(obj);
-    } else if (FRAME_MATERIAL_PATTERN.test((obj.material as Material).name)) {
+    } else if (isFrameMaterial((obj.material as Material).name, config)) {
       frameMaterial ??= createMetalFrameMaterial();
       obj.material = frameMaterial;
     }

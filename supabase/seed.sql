@@ -12,6 +12,9 @@
 --   client4@demo.optitry.tn    sans analyse du visage
 -- Toutes les personnes, boutiques et marques sont fictives.
 --
+-- Chaque monture utilise l'un des 3 modèles 3D réalistes de la bibliothèque
+-- (aviator-glb, titanium-glb, black-glb ; docs/decisions.md, D27) avec une couleur
+-- que ce modèle sait afficher : la photo, l'essayage et la fiche concordent.
 -- Les modèles 3D viennent de la bibliothèque du module tryon (library_model_id
 -- = id de catalog.json). Les photos seront ajoutées par l'application (Phase 3) :
 -- sans photo, l'application affiche une illustration de la forme.
@@ -100,29 +103,47 @@ select v.id::uuid, v.shop::uuid, v.brand, v.model, v.price, v.stock, v.shape::pu
        v.lib, v.views, now() - make_interval(days => v.age_days)
 from (values
   -- Optique Carthage (Tunis)
-  ('f0000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'Carthage Eyewear', 'Byrsa',          289, 8,  'wayfarer',      'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 52, 18, 145, 'black-glb',     340, 80),
-  ('f0000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000001', 'Carthage Eyewear', 'Salammbô',       319, 6,  'papillon',      'femme',   'Acétate', 'Écaille', '#6b3f2a', 53, 17, 140, 'wayfarer-demo', 210, 75),
-  ('f0000000-0000-4000-8000-000000000003', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Pilote',         449, 5,  'aviateur',      'homme',   'Métal',   'Doré',    '#d4af37', 58, 14, 140, 'aviator-glb',   420, 70),
-  ('f0000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Cercle',         259, 10, 'ronde',         'unisexe', 'Métal',   'Argent',  '#c8c9cc', 49, 21, 145, 'titanium-glb',  150, 65),
-  ('f0000000-0000-4000-8000-000000000005', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Kasbah',         199, 12, 'rectangulaire', 'homme',   'Acétate', 'Noir',    '#1c1c1c', 54, 17, 145, 'wayfarer-demo',  95, 60),
-  ('f0000000-0000-4000-8000-000000000006', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Jasmin',         229, 0,  'ovale',         'femme',   'Acétate', 'Rose',    '#d1495b', 51, 18, 140, 'round-demo',     60, 55),
-  ('f0000000-0000-4000-8000-000000000007', '50000000-0000-4000-8000-000000000001', 'Nordlys',          'Fjord',          379, 4,  'carree',        'unisexe', 'Titane',  'Bleu',    '#4a6fa5', 52, 19, 145, 'wayfarer-demo',  80, 50),
+  ('f0000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'Carthage Eyewear', 'Byrsa',          289, 8,  'wayfarer',      'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 52, 18, 145, 'black-glb',    340, 80),
+  ('f0000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000001', 'Carthage Eyewear', 'Salammbô',       319, 6,  'aviateur',      'femme',   'Métal',   'Doré',    '#d4af37', 56, 15, 140, 'aviator-glb',  210, 75),
+  ('f0000000-0000-4000-8000-000000000003', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Pilote',         449, 5,  'aviateur',      'homme',   'Métal',   'Doré',    '#d4af37', 58, 14, 140, 'aviator-glb',  420, 70),
+  ('f0000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Horizon',        259, 10, 'rectangulaire', 'unisexe', 'Métal',   'Argent',  '#c8c9cc', 53, 18, 145, 'titanium-glb', 150, 65),
+  ('f0000000-0000-4000-8000-000000000005', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Kasbah',         199, 12, 'rectangulaire', 'homme',   'Acétate', 'Noir',    '#1a1a1a', 54, 17, 145, 'black-glb',    95,  60),
+  ('f0000000-0000-4000-8000-000000000006', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Jasmin',         229, 0,  'rectangulaire', 'femme',   'Métal',   'Rose',    '#d1495b', 51, 18, 140, 'titanium-glb', 60,  55),
+  ('f0000000-0000-4000-8000-000000000007', '50000000-0000-4000-8000-000000000001', 'Nordlys',          'Fjord',          379, 4,  'carree',        'unisexe', 'Titane',  'Bleu',    '#4a6fa5', 52, 19, 145, 'titanium-glb', 80,  50),
   -- Vision Sahel (Sousse)
-  ('f0000000-0000-4000-8000-000000000008', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Azur',           349, 7,  'papillon',      'femme',   'Acétate', 'Bleu',    '#4a6fa5', 52, 18, 140, 'wayfarer-demo', 190, 85),
-  ('f0000000-0000-4000-8000-000000000009', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Blanc',          279, 9,  'ronde',         'femme',   'Acétate', 'Écaille', '#6b3f2a', 48, 20, 140, 'round-demo',    130, 80),
-  ('f0000000-0000-4000-8000-000000000010', '50000000-0000-4000-8000-000000000002', 'Atlas Vision',     'Pilote Classic', 399, 6,  'aviateur',      'unisexe', 'Métal',   'Argent',  '#c8c9cc', 58, 14, 140, 'aviator-demo',  260, 75),
-  ('f0000000-0000-4000-8000-000000000011', '50000000-0000-4000-8000-000000000002', 'Nordlys',          'Aurora',         429, 3,  'rectangulaire', 'homme',   'Titane',  'Gris',    '#53565c', 55, 17, 145, 'black-glb',      70, 60),
-  ('f0000000-0000-4000-8000-000000000012', '50000000-0000-4000-8000-000000000002', 'Medina Optic',     'Souk',           189, 15, 'wayfarer',      'unisexe', 'Acétate', 'Écaille', '#6b3f2a', 50, 20, 145, 'wayfarer-demo', 300, 90),
-  ('f0000000-0000-4000-8000-000000000013', '50000000-0000-4000-8000-000000000002', 'Carthage Eyewear', 'Hannibal',       359, 5,  'carree',        'homme',   'Acétate', 'Noir',    '#1a1a1a', 53, 19, 145, 'black-glb',     110, 45),
-  ('f0000000-0000-4000-8000-000000000014', '50000000-0000-4000-8000-000000000002', 'Kids Vision',      'Mini Rond',      129, 10, 'ronde',         'enfant',  'Acétate', 'Bleu',    '#4a6fa5', 44, 16, 125, 'round-demo',     40, 40),
+  ('f0000000-0000-4000-8000-000000000008', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Azur',           349, 7,  'rectangulaire', 'femme',   'Métal',   'Bleu',    '#4a6fa5', 52, 18, 140, 'titanium-glb', 190, 85),
+  ('f0000000-0000-4000-8000-000000000009', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Blanc',          279, 9,  'rectangulaire', 'femme',   'Métal',   'Écaille', '#6b3f2a', 48, 20, 140, 'titanium-glb', 130, 80),
+  ('f0000000-0000-4000-8000-000000000010', '50000000-0000-4000-8000-000000000002', 'Atlas Vision',     'Pilote Classic', 399, 6,  'aviateur',      'unisexe', 'Métal',   'Argent',  '#c8c9cc', 58, 14, 140, 'aviator-glb',  260, 75),
+  ('f0000000-0000-4000-8000-000000000011', '50000000-0000-4000-8000-000000000002', 'Nordlys',          'Aurora',         429, 3,  'rectangulaire', 'homme',   'Acétate', 'Noir',    '#1a1a1a', 55, 17, 145, 'black-glb',    70,  60),
+  ('f0000000-0000-4000-8000-000000000012', '50000000-0000-4000-8000-000000000002', 'Medina Optic',     'Souk',           189, 15, 'rectangulaire', 'unisexe', 'Métal',   'Écaille', '#6b3f2a', 50, 20, 145, 'titanium-glb', 300, 90),
+  ('f0000000-0000-4000-8000-000000000013', '50000000-0000-4000-8000-000000000002', 'Carthage Eyewear', 'Hannibal',       359, 5,  'carree',        'homme',   'Acétate', 'Noir',    '#1a1a1a', 53, 19, 145, 'black-glb',    110, 45),
+  ('f0000000-0000-4000-8000-000000000014', '50000000-0000-4000-8000-000000000002', 'Kids Vision',      'Mini Flex',      129, 10, 'rectangulaire', 'enfant',  'Métal',   'Bleu',    '#4a6fa5', 44, 16, 125, 'titanium-glb', 40,  40),
   -- Optique Ribat (Monastir)
-  ('f0000000-0000-4000-8000-000000000015', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Ribat',          239, 8,  'rectangulaire', 'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 53, 18, 145, 'wayfarer-demo', 120, 70),
-  ('f0000000-0000-4000-8000-000000000016', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Corniche',       269, 6,  'ovale',         'femme',   'Métal',   'Doré',    '#c9a24b', 50, 19, 140, 'titanium-glb',   85, 65),
-  ('f0000000-0000-4000-8000-000000000017', '50000000-0000-4000-8000-000000000003', 'Atlas Vision',     'Altitude',       469, 4,  'aviateur',      'homme',   'Titane',  'Gris',    '#53565c', 60, 14, 145, 'aviator-glb',   150, 60),
-  ('f0000000-0000-4000-8000-000000000018', '50000000-0000-4000-8000-000000000003', 'Nordlys',          'Polaris',        399, 5,  'ronde',         'unisexe', 'Titane',  'Argent',  '#c8c9cc', 49, 21, 145, 'titanium-glb',   65, 50),
-  ('f0000000-0000-4000-8000-000000000019', '50000000-0000-4000-8000-000000000003', 'Sidi Bou Design',  'Médina Chic',    309, 7,  'papillon',      'femme',   'Acétate', 'Rouge',   '#d1495b', 54, 16, 140, 'wayfarer-demo',  55, 3),
-  ('f0000000-0000-4000-8000-000000000020', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Marina',         219, 9,  'wayfarer',      'unisexe', 'Acétate', 'Bleu',    '#4a6fa5', 51, 19, 145, 'black-glb',      30, 2)
+  ('f0000000-0000-4000-8000-000000000015', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Ribat',          239, 8,  'rectangulaire', 'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 53, 18, 145, 'black-glb',    120, 70),
+  ('f0000000-0000-4000-8000-000000000016', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Corniche',       269, 6,  'rectangulaire', 'femme',   'Métal',   'Doré',    '#c9a24b', 50, 19, 140, 'titanium-glb', 85,  65),
+  ('f0000000-0000-4000-8000-000000000017', '50000000-0000-4000-8000-000000000003', 'Atlas Vision',     'Altitude',       469, 4,  'aviateur',      'homme',   'Titane',  'Gris',    '#53565c', 60, 14, 145, 'aviator-glb',  150, 60),
+  ('f0000000-0000-4000-8000-000000000018', '50000000-0000-4000-8000-000000000003', 'Nordlys',          'Polaris',        399, 5,  'rectangulaire', 'unisexe', 'Titane',  'Argent',  '#c8c9cc', 49, 21, 145, 'titanium-glb', 65,  50),
+  ('f0000000-0000-4000-8000-000000000019', '50000000-0000-4000-8000-000000000003', 'Sidi Bou Design',  'Médina Chic',    309, 7,  'rectangulaire', 'femme',   'Métal',   'Rouge',   '#d1495b', 54, 16, 140, 'titanium-glb', 55,  3),
+  ('f0000000-0000-4000-8000-000000000020', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Marina',         219, 9,  'wayfarer',      'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 51, 19, 145, 'black-glb',    30,  2)
 ) as v(id, shop, brand, model, price, stock, shape, gender, material, color, hex, lens, bridge, temple, lib, views, age_days);
+
+-- Photos catalogue : rendus des modèles 3D (supabase/demo-photos, D27), 2 vues par
+-- monture. Insérées seulement si les fichiers sont déjà dans Storage
+-- (node supabase/upload-demo-photos.mjs, une fois) : jamais d'image cassée.
+insert into public.frame_photos (frame_id, path, position)
+select f.id, p.path, p.n - 1
+from public.frames f
+cross join lateral (
+  select n, f.shop_id || '/' || f.id || '/demo-' || n || '.webp' as path
+  from generate_series(1, 2) as n
+) p
+where f.id::text like 'f0000000-%'
+  and exists (select 1 from storage.objects o where o.bucket_id = 'frame-photos' and o.name = p.path);
+
+update public.frames f
+   set thumbnail_path = ph.path
+  from public.frame_photos ph
+ where ph.frame_id = f.id and ph.position = 0 and f.id::text like 'f0000000-%';
 
 -- -----------------------------------------------------------------------------
 -- 4. Forme du visage (2 clients sur 4)

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>OptiTry — rendu des photos de démonstration</title>
+    <style>
+      body { margin: 0; background: #ddd; font: 14px system-ui, sans-serif; }
+      canvas { display: block; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <!--
+      Outil de développement (hors build de l'application) : produit les photos
+      catalogue des montures de démonstration à partir de leurs modèles 3D.
+      Piloté par scripts/render-demo-photos.mjs ; ouvrable aussi à la main
+      (npm run dev, puis /tools/render-photos.html?model=round-demo&color=%234a6fa5).
+    -->
+    <script type="module" src="./render-photos.ts"></script>
+  </body>
+</html>

@@ -90,7 +90,11 @@ Ensuite, chaque compilation Android reconstruit et embarque le module si ses sou
 changé (tâches Gradle `buildTryon` et `copyTryonAssets`). Sans Node.js, un `tryon/dist/`
 existant peut être réutilisé : `gradlew assembleDebug -PskipTryonBuild`.
 
-### 4. Lancer
+### 4. Photos de démonstration (facultatif)
+`node supabase/upload-demo-photos.mjs` depuis la racine, puis relancer `seed.sql` (voir
+[`supabase/README.md`](supabase/README.md)).
+
+### 5. Lancer
 Ouvrir le dossier dans Android Studio, choisir l'appareil, **▶ Run**.
 
 ## Comptes de démonstration

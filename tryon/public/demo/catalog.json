@@ -97,7 +97,20 @@
       "y": 0,
       "z": 0
     },
-    "colors": []
+    "colors": [
+      "#c8c9cc",
+      "#c9a24b",
+      "#53565c",
+      "#1a1a1a",
+      "#4a6fa5",
+      "#d1495b",
+      "#6b3f2a"
+    ],
+    "frameMaterials": [
+      "SVGMat",
+      "body_texture",
+      "material"
+    ]
   },
   {
     "id": "black-glb",
@@ -114,6 +127,8 @@
       "y": 0,
       "z": 0
     },
-    "colors": []
+    "colors": [
+      "#1a1a1a"
+    ]
   }
 ]

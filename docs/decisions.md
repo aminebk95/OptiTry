@@ -469,3 +469,17 @@ comme une erreur) ; 12 styles de texte et 3 graisses étaient utilisés.
   marquage 51□19 145, dont le symbole ressemblait à un caractère manquant.
 - **Actions destructives** (annuler une commande) : texte rouge, plus jamais un bouton
   qui ressemble à l'action principale.
+
+### D26 — Animations aux moments forts
+Le parcours a deux moments mémorables (règle « pic-fin ») : le **résultat de l'analyse
+du visage** (le pic) et la **commande confirmée** (la fin). Ce sont eux qui sont animés,
+avec deux petits retours d'action : l'onglet Panier rebondit quand un article est ajouté,
+le cœur rebondit quand on ajoute un favori.
+- `core/ui/components/Motion.kt` : `popIn`, `fadeInUp`, `animateFromZero`,
+  `bounceOnIncrease`, `bounceWhenActivated` — des modificateurs réutilisables, courts
+  (< 1 s), sans bibliothèque supplémentaire.
+- Résultat d'analyse : l'icône puis la forme apparaissent, la jauge de confiance se
+  remplit et son pourcentage défile. Confirmation : la coche « pop », puis le texte et
+  les commandes arrivent l'un après l'autre.
+- Pas d'animation décorative ailleurs ; si les animations sont désactivées dans Android,
+  Compose les rend instantanées.

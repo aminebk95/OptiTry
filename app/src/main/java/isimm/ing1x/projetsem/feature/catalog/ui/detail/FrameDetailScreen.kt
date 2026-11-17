@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.detail
 
+import isimm.ing1x.projetsem.core.ui.components.bounceWhenActivated
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -144,6 +145,7 @@ fun FrameDetailScreen(
                                 if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
                                 tint = if (isFavorite) Color(0xFFD1495B) else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.bounceWhenActivated(isFavorite),
                             )
                         }
                     }

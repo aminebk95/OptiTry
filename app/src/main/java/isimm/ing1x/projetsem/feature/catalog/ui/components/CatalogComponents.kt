@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.components
 
+import isimm.ing1x.projetsem.core.ui.components.bounceWhenActivated
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,7 +80,7 @@ fun FrameCardView(
                 Icon(
                     if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                     contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(20.dp).bounceWhenActivated(isFavorite),
                 )
             }
             if (card.has3dModel == true) {

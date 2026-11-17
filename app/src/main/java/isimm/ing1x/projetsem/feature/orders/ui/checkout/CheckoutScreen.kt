@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.feature.orders.ui.checkout
 
+import isimm.ing1x.projetsem.core.ui.components.fadeInUp
+import isimm.ing1x.projetsem.core.ui.components.popIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -300,7 +302,8 @@ private fun ConfirmationView(
             if (declined == null) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
             contentDescription = null,
             tint = if (declined == null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(72.dp),
+            // Fin du parcours d'achat : la coche « pop », puis le récapitulatif arrive.
+            modifier = Modifier.popIn().size(72.dp),
         )
         Spacer(Modifier.height(16.dp))
         Text(
@@ -311,6 +314,7 @@ private fun ConfirmationView(
             },
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier.fadeInUp(200),
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -322,12 +326,13 @@ private fun ConfirmationView(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.fadeInUp(300),
         )
         Spacer(Modifier.height(24.dp))
-        result.orders.forEach { order ->
+        result.orders.forEachIndexed { index, order ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).fadeInUp(400 + index * 80),
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

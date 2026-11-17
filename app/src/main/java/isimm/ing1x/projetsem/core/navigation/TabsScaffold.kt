@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.core.navigation
 
+import isimm.ing1x.projetsem.core.ui.components.bounceOnIncrease
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
@@ -66,7 +67,10 @@ fun TabsScaffold(
                         },
                         icon = {
                             val count = badges[tab.route] ?: 0
-                            BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) {
+                            BadgedBox(
+                                badge = { if (count > 0) Badge { Text("$count") } },
+                                modifier = Modifier.bounceOnIncrease(count),
+                            ) {
                                 Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
                             }
                         },

@@ -1,5 +1,8 @@
 package isimm.ing1x.projetsem.feature.faceshape.ui
 
+import isimm.ing1x.projetsem.core.ui.components.animateFromZero
+import isimm.ing1x.projetsem.core.ui.components.fadeInUp
+import isimm.ing1x.projetsem.core.ui.components.popIn
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -148,27 +151,31 @@ private fun ResultView(
                 .padding(24.dp),
         ) {
             Spacer(Modifier.height(16.dp))
+            // Moment fort de l'analyse : le résultat apparaît en cascade.
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .popIn()
                     .size(96.dp)
                     .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraLarge),
             ) {
                 Icon(Icons.Outlined.Face, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            Text("Votre visage est", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(result.shape.adjective.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.displaySmall)
+            Text("Votre visage est", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fadeInUp(150))
+            Text(result.shape.adjective.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.displaySmall, modifier = Modifier.popIn(250))
 
             // Indice de confiance : part des images qui donnent la même forme.
-            val percent = (result.confidence * 100).toInt()
-            Column(Modifier.fillMaxWidth()) {
+            // La jauge se remplit et le pourcentage défile jusqu'à la valeur.
+            val shownConfidence by animateFromZero(result.confidence.toFloat(), delayMillis = 450)
+            val percent = (shownConfidence * 100).toInt()
+            Column(Modifier.fillMaxWidth().fadeInUp(400)) {
                 Row {
                     Text("Confiance de l'analyse", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     Text("$percent %", style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(Modifier.height(4.dp))
                 LinearProgressIndicator(
-                    progress = { result.confidence.toFloat() },
+                    progress = { shownConfidence },
                     drawStopIndicator = {},
                     modifier = Modifier.fillMaxWidth().height(8.dp),
                 )
@@ -181,7 +188,7 @@ private fun ResultView(
                 }
             }
 
-            Text(FaceShapeAdvice.of(result.shape), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Text(FaceShapeAdvice.of(result.shape), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fadeInUp(550))
 
             if (result.idealFrameShapes.isNotEmpty()) {
                 Text("Montures conseillées", style = MaterialTheme.typography.titleSmall)

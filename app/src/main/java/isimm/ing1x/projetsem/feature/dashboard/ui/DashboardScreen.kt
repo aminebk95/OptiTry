@@ -164,7 +164,7 @@ fun DashboardScreen(
                             title = "Les plus vendus",
                             icon = Icons.Outlined.TrendingUp,
                             items = stats.topSold,
-                            unit = "vendus",
+                            unit = "vendu",
                             barColor = MaterialTheme.colorScheme.primary,
                             onOpenFrame = onOpenFrame,
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -175,7 +175,7 @@ fun DashboardScreen(
                             title = "Les plus vus",
                             icon = Icons.Outlined.Visibility,
                             items = stats.topViewed,
-                            unit = "vues",
+                            unit = "vue",
                             barColor = MaterialTheme.colorScheme.tertiary,
                             onOpenFrame = onOpenFrame,
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -488,7 +488,7 @@ private fun RankingCard(
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("${item.value} $unit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${item.value} $unit${if (item.value > 1) "s" else ""}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(

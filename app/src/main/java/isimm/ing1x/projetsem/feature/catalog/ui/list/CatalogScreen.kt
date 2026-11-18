@@ -23,7 +23,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Face
-import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledIconButton
+import isimm.ing1x.projetsem.core.ui.components.PageHeader
+import isimm.ing1x.projetsem.core.ui.components.RoundIconButton
+import isimm.ing1x.projetsem.core.ui.components.SelectablePill
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Badge
@@ -33,13 +40,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.foundation.shape.CircleShape
@@ -93,36 +100,53 @@ fun CatalogScreen(
         }
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            // Recherche en pilule blanche, sans bordure (même style que l'accueil).
-            TextField(
-                value = state.filters.query,
-                onValueChange = viewModel::onQueryChange,
-                placeholder = { Text("Marque, modèle…") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.filters.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Outlined.Clear, contentDescription = "Effacer la recherche")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = CircleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    Scaffold(
+        topBar = {
+            PageHeader(
+                title = "Catalogue",
+                subtitle = if (state.isLoading) "Recherche…"
+                else "${state.results.size} monture${if (state.results.size > 1) "s" else ""}",
+                action = { SortButton(state.filters.sort, viewModel::onSortChange) },
+                modifier = Modifier.statusBarsPadding(),
             )
-            ToolbarRow(
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                // Recherche en pilule blanche, sans bordure (même style que l'accueil).
+                TextField(
+                    value = state.filters.query,
+                    onValueChange = viewModel::onQueryChange,
+                    placeholder = { Text("Marque, modèle…") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (state.filters.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onQueryChange("") }) {
+                                Icon(Icons.Outlined.Clear, contentDescription = "Effacer la recherche")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = CircleShape,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                FiltersButton(state.filters.activeCount) { showFilters = true }
+            }
+            QuickFilters(
                 filters = state.filters,
-                onOpenFilters = { showFilters = true },
-                onSort = viewModel::onSortChange,
                 onToggleFaceMatch = viewModel::toggleFaceMatch,
+                onToggleShape = { shape -> viewModel.setFilters(state.filters.copy(shapes = state.filters.shapes.toggle(shape))) },
             )
             if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
 
@@ -140,7 +164,7 @@ fun CatalogScreen(
                         columns = GridCells.Adaptive(160.dp),
                         contentPadding = PaddingValues(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(state.results, key = { it.id }) { card ->
                             FrameCardView(
@@ -169,48 +193,64 @@ fun CatalogScreen(
     }
 }
 
+/** Bouton rond marine « Filtres » à côté de la recherche, avec le nombre de filtres actifs. */
 @Composable
-private fun ToolbarRow(
-    filters: CatalogFilters,
-    onOpenFilters: () -> Unit,
-    onSort: (SortOption) -> Unit,
-    onToggleFaceMatch: () -> Unit,
-) {
+private fun FiltersButton(activeCount: Int, onClick: () -> Unit) {
+    BadgedBox(badge = { if (activeCount > 0) Badge { Text("$activeCount") } }) {
+        FilledIconButton(onClick = onClick, modifier = Modifier.size(56.dp)) {
+            Icon(
+                Icons.Outlined.Tune,
+                contentDescription = if (activeCount > 0) "Filtres, $activeCount actif(s)" else "Filtres",
+            )
+        }
+    }
+}
+
+/** Tri : bouton rond blanc de l'en-tête, menu des options. */
+@Composable
+private fun SortButton(sort: SortOption, onSort: (SortOption) -> Unit) {
     var sortMenu by remember { mutableStateOf(false) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    ) {
-        BadgedBox(badge = { if (filters.activeCount > 0) Badge { Text("${filters.activeCount}") } }) {
-            OutlinedButton(onClick = onOpenFilters) {
-                Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Filtres")
+    Box {
+        RoundIconButton(Icons.AutoMirrored.Filled.Sort, "Trier : ${sort.label}", { sortMenu = true })
+        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+            SortOption.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label + if (option == sort) "  ✓" else "") },
+                    onClick = {
+                        onSort(option)
+                        sortMenu = false
+                    },
+                )
             }
         }
-        FilterChip(
+    }
+}
+
+/**
+ * Filtres en un geste : « Mon visage » puis les formes de monture, en
+ * pilules qui défilent. Le reste (prix, marque…) est dans le panneau.
+ */
+@Composable
+private fun QuickFilters(
+    filters: CatalogFilters,
+    onToggleFaceMatch: () -> Unit,
+    onToggleShape: (FrameShape) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        SelectablePill(
+            text = "Mon visage",
             selected = filters.faceMatchOnly,
             onClick = onToggleFaceMatch,
-            label = { Text("Mon visage", maxLines = 1, softWrap = false) },
-            leadingIcon = { Icon(Icons.Outlined.Face, contentDescription = "Montures adaptées à mon visage", modifier = Modifier.size(18.dp)) },
+            icon = Icons.Outlined.Face,
         )
-        Spacer(Modifier.weight(1f))
-        Box {
-            IconButton(onClick = { sortMenu = true }) {
-                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Trier : ${filters.sort.label}")
-            }
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                SortOption.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.label + if (option == filters.sort) "  ✓" else "") },
-                        onClick = {
-                            onSort(option)
-                            sortMenu = false
-                        },
-                    )
-                }
-            }
+        FrameShape.entries.forEach { shape ->
+            SelectablePill(shape.label, selected = shape in filters.shapes, onClick = { onToggleShape(shape) })
         }
     }
 }
@@ -246,6 +286,8 @@ private fun FiltersSheet(
                     FilterChip(
                         selected = shape in draft.shapes,
                         onClick = { draft = draft.copy(shapes = draft.shapes.toggle(shape)) },
+                        shape = CircleShape,
+                        colors = pillChipColors(),
                         label = { Text(shape.label) },
                     )
                 }
@@ -276,6 +318,8 @@ private fun FiltersSheet(
                     FilterChip(
                         selected = gender in draft.genders,
                         onClick = { draft = draft.copy(genders = draft.genders.toggle(gender)) },
+                        shape = CircleShape,
+                        colors = pillChipColors(),
                         label = { Text(gender.label) },
                     )
                 }
@@ -286,7 +330,9 @@ private fun FiltersSheet(
                         FilterChip(
                             selected = brand in draft.brands,
                             onClick = { draft = draft.copy(brands = draft.brands.toggle(brand)) },
-                            label = { Text(brand) },
+                            shape = CircleShape,
+                        colors = pillChipColors(),
+                        label = { Text(brand) },
                         )
                     }
                 }
@@ -297,7 +343,9 @@ private fun FiltersSheet(
                         FilterChip(
                             selected = color in draft.colors,
                             onClick = { draft = draft.copy(colors = draft.colors.toggle(color)) },
-                            label = { Text(color) },
+                            shape = CircleShape,
+                        colors = pillChipColors(),
+                        label = { Text(color) },
                         )
                     }
                 }
@@ -308,7 +356,9 @@ private fun FiltersSheet(
                         FilterChip(
                             selected = draft.shopId == shop.id,
                             onClick = { draft = draft.copy(shopId = if (draft.shopId == shop.id) null else shop.id) },
-                            label = { Text("${shop.name} (${shop.city})") },
+                            shape = CircleShape,
+                        colors = pillChipColors(),
+                        label = { Text("${shop.name} (${shop.city})") },
                         )
                     }
                 }
@@ -341,5 +391,12 @@ private fun FilterSection(title: String, content: @Composable () -> Unit) {
     Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
+
+/** Puce choisie en marine plein, comme les pilules de l'écran. */
+@Composable
+private fun pillChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+)
 
 private fun <T> Set<T>.toggle(value: T): Set<T> = if (value in this) this - value else this + value

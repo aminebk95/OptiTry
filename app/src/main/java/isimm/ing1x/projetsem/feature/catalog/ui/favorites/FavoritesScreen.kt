@@ -11,7 +11,8 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.statusBarsPadding
+import isimm.ing1x.projetsem.core.ui.components.PageHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,7 +88,17 @@ fun FavoritesScreen(
 
     LaunchedEffect(Unit) { viewModel.load() }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Mes favoris") }) }) { padding ->
+    Scaffold(
+        topBar = {
+            val count = (state as? FavoritesUiState.Content)?.frames?.size ?: 0
+            PageHeader(
+                title = "Mes favoris",
+                subtitle = if (count == 0) null
+                else "$count monture${if (count > 1) "s" else ""} · elles affinent vos recommandations",
+                modifier = Modifier.statusBarsPadding(),
+            )
+        },
+    ) { padding ->
         val modifier = Modifier.padding(padding)
         when (val s = state) {
             FavoritesUiState.Loading -> LoadingView(modifier)
@@ -106,7 +117,7 @@ fun FavoritesScreen(
                     columns = GridCells.Adaptive(160.dp),
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = modifier,
                 ) {
                     items(s.frames, key = { it.id }) { card ->

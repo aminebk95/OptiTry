@@ -132,3 +132,34 @@ fun <T> PillFilters(
         }
     }
 }
+
+/**
+ * Pilule sélectionnable seule (filtre rapide) : pleine couleur de marque
+ * quand elle est active, blanche sinon ; icône facultative.
+ */
+@Composable
+fun SelectablePill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val content = if (selected) colors.onPrimary else colors.onSurface
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(40.dp)
+            .clip(CircleShape)
+            .background(if (selected) colors.primary else colors.surfaceContainerLowest)
+            .selectable(selected = selected, role = Role.Checkbox, onClick = onClick)
+            .padding(horizontal = 16.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+    }
+}

@@ -2,6 +2,19 @@ package isimm.ing1x.projetsem.feature.catalog.ui.home
 
 import isimm.ing1x.projetsem.core.ui.components.UserAvatar
 import isimm.ing1x.projetsem.core.ui.components.RoundIconButton
+import isimm.ing1x.projetsem.core.ui.components.BrandCard
+import isimm.ing1x.projetsem.core.ui.components.CardShape
+import isimm.ing1x.projetsem.core.ui.components.IconCircle
+import isimm.ing1x.projetsem.core.ui.components.SectionCard
+import isimm.ing1x.projetsem.core.ui.components.WhiteButton
+import isimm.ing1x.projetsem.core.ui.components.WhitePill
+import isimm.ing1x.projetsem.R
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -159,6 +172,7 @@ fun ClientHomeScreen(
                         }
                     }
                     item { SearchShortcut(onOpenCatalog, Modifier.padding(horizontal = 16.dp)) }
+                    item { FaceShapeCard(state.faceShape, onAnalyzeFace, Modifier.padding(horizontal = 16.dp)) }
                     item {
                         Column {
                             SectionHeader("Explorer par forme", modifier = Modifier.padding(horizontal = 16.dp))
@@ -180,7 +194,6 @@ fun ClientHomeScreen(
                             )
                         }
                     }
-                    item { FaceShapeCard(state.faceShape, onAnalyzeFace, Modifier.padding(horizontal = 16.dp)) }
 
                     if (state.recommendations.isNotEmpty()) {
                         item {
@@ -239,13 +252,21 @@ fun ClientHomeScreen(
                         items(state.shops, key = { it.id }) { shop ->
                             Card(
                                 onClick = { onOpenShop(shop.id) },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                                shape = CardShape,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             ) {
                                 ListItem(
                                     leadingContent = { ShopLogo(shop.logoUrl, shop.name, Modifier.size(48.dp)) },
-                                    headlineContent = { Text(shop.name) },
+                                    headlineContent = { Text(shop.name, style = MaterialTheme.typography.titleSmall) },
                                     supportingContent = { Text("${shop.city} · ${shop.openingHours.ifBlank { shop.address }}") },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                    trailingContent = {
+                                        IconCircle(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            container = MaterialTheme.colorScheme.background,
+                                            content = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    },
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 )
                             }
@@ -285,34 +306,28 @@ private fun RecommendationInfoDialog(onDismiss: () -> Unit) {
 /** Invitation à noter les articles reçus (après livraison). */
 @Composable
 private fun ToReviewCard(frames: List<FrameCard>, onReview: (FrameCard) -> Unit, modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.extraColors.accentContainer,
-            contentColor = MaterialTheme.extraColors.onAccentContainer,
-        ),
+    SectionCard(
+        title = if (frames.size == 1) "Votre avis compte !" else "Notez vos ${frames.size} derniers achats",
+        icon = Icons.Outlined.RateReview,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Text(
+            "Vous avez reçu ces montures : aidez les autres clients en les notant.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        frames.forEach { card ->
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.RateReview, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    if (frames.size == 1) "Votre avis compte !" else "Notez vos ${frames.size} derniers achats",
-                    style = MaterialTheme.typography.titleMedium,
+                FrameThumbnail(
+                    card.thumbnailUrl,
+                    card.shape,
+                    card.displayName,
+                    Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.background),
                 )
-            }
-            Text(
-                "Vous avez reçu ces montures : aidez les autres clients en les notant.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            frames.forEach { card ->
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FrameThumbnail(card.thumbnailUrl, card.shape, card.displayName, Modifier.size(48.dp).clip(MaterialTheme.shapes.small))
-                    Spacer(Modifier.width(12.dp))
-                    Text(card.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Button(onClick = { onReview(card) }) { Text("Noter") }
-                }
+                Spacer(Modifier.width(12.dp))
+                Text(card.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                FilledTonalButton(onClick = { onReview(card) }) { Text("Noter") }
             }
         }
     }
@@ -335,7 +350,6 @@ private fun SearchShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Bouton rond blanc (en-tête de l'accueil). */
 /** Pastille « forme de monture » : dessin de la forme dans un rond + nom. */
 @Composable
 private fun ShapeChip(shape: FrameShape, onClick: () -> Unit) {
@@ -357,33 +371,46 @@ private fun ShapeChip(shape: FrameShape, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Carte marine de l'analyse du visage (fonction phare) : invitation à
+ * analyser, ou rappel de la forme trouvée avec la possibilité de refaire.
+ */
 @Composable
 private fun FaceShapeCard(faceShape: FaceShape?, onAnalyze: () -> Unit, modifier: Modifier = Modifier) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Face, contentDescription = null, modifier = Modifier.size(40.dp))
-            Spacer(Modifier.width(16.dp))
+    BrandCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (faceShape == null) {
-                    Text("Quelles montures vous vont ?", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Analysez la forme de votre visage pour des recommandations sur mesure.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else {
-                    Text("Visage ${faceShape.adjective}", style = MaterialTheme.typography.titleMedium)
-                    Text("Vos recommandations en tiennent compte.", style = MaterialTheme.typography.bodySmall)
-                }
+                Text(
+                    "Analyse du visage",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (faceShape == null) "Quelles montures vous vont ?" else "Visage ${faceShape.adjective}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White,
+                )
             }
-            Spacer(Modifier.width(8.dp))
-            // Sans analyse : action principale. Avec : action secondaire, plus discrète.
-            if (faceShape == null) {
-                Button(onClick = onAnalyze) { Text("Analyser") }
-            } else {
-                OutlinedButton(onClick = onAnalyze) { Text("Refaire") }
+            Spacer(Modifier.width(12.dp))
+            Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(56.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        WhitePill(if (faceShape == null) "Quelques secondes avec la caméra" else "Vos recommandations en tiennent compte")
+        Spacer(Modifier.height(20.dp))
+        if (faceShape == null) {
+            WhiteButton("Analyser mon visage", onClick = onAnalyze)
+        } else {
+            // Déjà analysé : action secondaire, en contour blanc.
+            OutlinedButton(
+                onClick = onAnalyze,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Outlined.Face, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Refaire l'analyse")
             }
         }
     }

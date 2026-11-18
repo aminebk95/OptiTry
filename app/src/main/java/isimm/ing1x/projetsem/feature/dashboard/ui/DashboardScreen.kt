@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import isimm.ing1x.projetsem.core.ui.components.BrandNavy
+import isimm.ing1x.projetsem.core.ui.components.BrandNavyLight
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
@@ -82,9 +84,6 @@ import isimm.ing1x.projetsem.feature.reviews.ui.ReviewItem
 /** Nombre d'avis affichés avant « Voir tout ». */
 private const val REVIEWS_PREVIEW = 3
 
-/** Marine du logo : la carte du chiffre d'affaires garde la couleur de marque, même en mode sombre. */
-private val BrandNavy = Color(0xFF021769)
-private val BrandNavyLight = Color(0xFF2A44B8)
 
 /** Diamètre des actions rapides, à moitié posées sur la carte du chiffre d'affaires. */
 private val ActionSize = 56.dp

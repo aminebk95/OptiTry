@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import isimm.ing1x.projetsem.core.ui.components.PageHeader
+import isimm.ing1x.projetsem.core.ui.components.BrandCard
+import isimm.ing1x.projetsem.core.ui.components.SectionCard
+import isimm.ing1x.projetsem.core.ui.components.WhitePill
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -90,10 +93,6 @@ import isimm.ing1x.projetsem.feature.orders.ui.components.OrderStatusChip
 import isimm.ing1x.projetsem.feature.orders.ui.components.OrderTimeline
 import isimm.ing1x.projetsem.feature.orders.ui.components.PaymentStatusText
 
-/** Marine du logo : carte de résumé identique en mode clair et sombre. */
-private val BrandNavy = Color(0xFF021769)
-private val BrandNavyLight = Color(0xFF2A44B8)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrderDetailScreen(
@@ -148,8 +147,8 @@ fun OrderDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 SummaryCard(order)
-                Block("Suivi", Icons.Outlined.Timeline) { OrderTimeline(order) }
-                Block("Articles", Icons.Outlined.ShoppingBag) {
+                SectionCard("Suivi", Icons.Outlined.Timeline) { OrderTimeline(order) }
+                SectionCard("Articles", Icons.Outlined.ShoppingBag) {
                     order.items.forEachIndexed { i, item ->
                         if (i > 0) HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ArticleRow(
@@ -173,7 +172,7 @@ fun OrderDetailScreen(
                         Text(formatPrice(order.total), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
-                Block("Réception et paiement", Icons.Outlined.LocalShipping) {
+                SectionCard("Réception et paiement", Icons.Outlined.LocalShipping) {
                     InfoLine("Mode", order.deliveryMode.label)
                     order.deliveryAddress?.let { InfoLine("Adresse", it) }
                     InfoLine("Paiement", order.paymentMethod.label)
@@ -266,7 +265,7 @@ private fun ActionsBar(order: Order, asShop: Boolean, isUpdating: Boolean, viewM
 @Composable
 private fun ShopBlock(order: Order) {
     val context = LocalContext.current
-    Block("Boutique", Icons.Outlined.Storefront) {
+    SectionCard("Boutique", Icons.Outlined.Storefront) {
         PersonRow(order.shopName, order.shopAddress)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,7 +293,7 @@ private fun ShopBlock(order: Order) {
 @Composable
 private fun ClientBlock(order: Order) {
     val context = LocalContext.current
-    Block("Client", Icons.Outlined.Person) {
+    SectionCard("Client", Icons.Outlined.Person) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PersonRow(order.clientName ?: "Client OptiTry", order.clientPhone, Modifier.weight(1f))
             // Appel en un geste : bouton rond plein, comme les actions rapides.
@@ -375,15 +374,8 @@ private fun PaySheet(order: Order, state: OrderDetailUiState, viewModel: OrderDe
  */
 @Composable
 private fun SummaryCard(order: Order) {
-    val shape = RoundedCornerShape(28.dp)
     val count = order.items.sumOf { it.quantity }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .shadow(20.dp, shape, ambientColor = BrandNavy.copy(alpha = 0.35f), spotColor = BrandNavy.copy(alpha = 0.35f))
-            .background(Brush.linearGradient(listOf(BrandNavy, BrandNavyLight)), shape)
-            .padding(24.dp),
-    ) {
+    BrandCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Total", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.weight(1f))
             OrderStatusChip(order.status)
@@ -397,20 +389,6 @@ private fun SummaryCard(order: Order) {
             WhitePill(order.paymentStatus.label)
         }
     }
-}
-
-@Composable
-private fun WhitePill(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = Color.White,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.15f))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    )
 }
 
 /** Initiale dans un rond + nom + ligne secondaire (client, boutique). */
@@ -427,27 +405,6 @@ private fun PersonRow(name: String, detail: String?, modifier: Modifier = Modifi
         Column {
             Text(name, style = MaterialTheme.typography.titleSmall)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
-
-/** Carte blanche avec son titre précédé d'une icône dans un rond bleuté. */
-@Composable
-private fun Block(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(36.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                ) {
-                    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium)
-            }
-            Spacer(Modifier.height(16.dp))
-            content()
         }
     }
 }

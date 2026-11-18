@@ -20,25 +20,36 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import isimm.ing1x.projetsem.core.ui.components.BrandCard
+import isimm.ing1x.projetsem.core.ui.components.CardShape
+import isimm.ing1x.projetsem.core.ui.components.IconCircle
+import isimm.ing1x.projetsem.core.ui.components.PageHeader
+import isimm.ing1x.projetsem.core.ui.components.SectionCard
+import isimm.ing1x.projetsem.core.ui.components.WhiteButton
+import isimm.ing1x.projetsem.core.ui.components.WhitePill
+import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +68,6 @@ import isimm.ing1x.projetsem.feature.cart.domain.model.CartIssue
 import isimm.ing1x.projetsem.feature.cart.domain.model.CartLine
 import isimm.ing1x.projetsem.feature.cart.domain.model.CartSummary
 import isimm.ing1x.projetsem.feature.cart.domain.model.ShopCartGroup
-import isimm.ing1x.projetsem.feature.orders.ui.components.ArticleRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,16 +88,25 @@ fun CartScreen(
         }
     }
 
+    val summary = state.summary
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Mon panier") }) },
-        bottomBar = { if (!state.summary.isEmpty) CheckoutBar(state.summary, onCheckout) },
+        topBar = {
+            PageHeader(
+                title = "Mon panier",
+                subtitle = if (summary.isEmpty) null
+                else "${summary.itemCount} article${if (summary.itemCount > 1) "s" else ""} · " +
+                    "${summary.groups.size} boutique${if (summary.groups.size > 1) "s" else ""}",
+                modifier = Modifier.statusBarsPadding(),
+            )
+        },
+        bottomBar = { if (!summary.isEmpty) CheckoutBar(summary, onCheckout) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when {
             state.isLoading -> LoadingView(modifier)
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = viewModel::load)
-            state.summary.isEmpty -> EmptyView(
+            summary.isEmpty -> EmptyView(
                 title = "Votre panier est vide",
                 message = "Essayez des montures virtuellement, puis ajoutez vos préférées au panier.",
                 icon = Icons.Outlined.ShoppingCart,
@@ -97,23 +116,16 @@ fun CartScreen(
             )
             else -> LazyColumn(
                 modifier = modifier,
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (state.summary.orderCount > 1) {
-                    item {
-                        Text(
-                            "Vos articles viennent de ${state.summary.orderCount} boutiques : " +
-                                "une commande sera créée par boutique.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                if (summary.orderCount > 1) {
+                    item { MultiShopNote(summary.orderCount) }
                 }
-                items(state.summary.groups, key = { it.shopId }) { group ->
+                items(summary.groups, key = { it.shopId }) { group ->
                     ShopGroupCard(
                         group = group,
-                        issues = state.summary.issues,
+                        issues = summary.issues,
                         busyFrameId = state.busyFrameId,
                         onOpenFrame = onOpenFrame,
                         onQuantity = viewModel::setQuantity,
@@ -122,6 +134,27 @@ fun CartScreen(
                 }
             }
         }
+    }
+}
+
+/** Plusieurs boutiques = plusieurs commandes : on le dit avant la validation. */
+@Composable
+private fun MultiShopNote(orderCount: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+            .padding(16.dp),
+    ) {
+        IconCircle(Icons.Outlined.Info, container = MaterialTheme.colorScheme.surfaceContainerLowest, content = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            "Vos articles viennent de $orderCount boutiques : une commande sera créée par boutique.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 
@@ -134,25 +167,21 @@ private fun ShopGroupCard(
     onQuantity: (String, Int) -> Unit,
     onRemove: (String) -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Storefront, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(group.shopName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(formatPrice(group.subtotal), style = MaterialTheme.typography.titleSmall)
-            }
-            group.lines.forEach { line ->
-                HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                CartLineRow(
-                    line = line,
-                    issue = issues[line.frameId],
-                    isBusy = busyFrameId == line.frameId,
-                    onOpen = { if (line.isActive) onOpenFrame(line.frameId) },
-                    onQuantity = { onQuantity(line.frameId, it) },
-                    onRemove = { onRemove(line.frameId) },
-                )
-            }
+    SectionCard(
+        title = group.shopName,
+        icon = Icons.Outlined.Storefront,
+        trailing = { Text(formatPrice(group.subtotal), style = MaterialTheme.typography.titleSmall) },
+    ) {
+        group.lines.forEachIndexed { index, line ->
+            if (index > 0) HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh)
+            CartLineRow(
+                line = line,
+                issue = issues[line.frameId],
+                isBusy = busyFrameId == line.frameId,
+                onOpen = { if (line.isActive) onOpenFrame(line.frameId) },
+                onQuantity = { onQuantity(line.frameId, it) },
+                onRemove = { onRemove(line.frameId) },
+            )
         }
     }
 }
@@ -166,50 +195,93 @@ private fun CartLineRow(
     onQuantity: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
-    Column {
-        ArticleRow(
-            title = line.displayName,
-            subtitle = formatPrice(line.unitPrice) + if (line.quantity > 1) " × ${line.quantity}" else "",
-            shape = line.shape,
-            thumbnailUrl = line.thumbnailUrl,
-            modifier = Modifier.clickable(onClick = onOpen),
-        ) {
-            IconButton(onClick = onRemove, enabled = !isBusy) {
-                Icon(Icons.Outlined.Delete, contentDescription = "Retirer ${line.displayName} du panier")
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 68.dp)) {
-            QuantityStepper(
-                quantity = line.quantity,
-                max = minOf(CartCalculator.MAX_QUANTITY, line.stock.coerceAtLeast(line.quantity)),
-                enabled = !isBusy && line.isActive,
-                onChange = onQuantity,
-            )
-            Spacer(Modifier.width(8.dp))
-            if (isBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        }
-        if (issue != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 68.dp, top = 4.dp)) {
-                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+    Row(verticalAlignment = Alignment.Top) {
+        FrameThumbnail(
+            line.thumbnailUrl,
+            line.shape,
+            line.displayName,
+            Modifier
+                .size(84.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .clickable(onClickLabel = "Voir l'article", onClick = onOpen),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
-                    when (issue) {
-                        CartIssue.NOT_ENOUGH_STOCK -> "${issue.message} : plus que ${line.stock} disponible(s)"
-                        else -> "${issue.message} : retirez cet article"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    line.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(top = 4.dp),
                 )
+                IconButton(onClick = onRemove, enabled = !isBusy, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = "Retirer ${line.displayName} du panier",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    formatPrice(line.unitPrice),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isBusy) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                QuantityStepper(
+                    quantity = line.quantity,
+                    max = minOf(CartCalculator.MAX_QUANTITY, line.stock.coerceAtLeast(line.quantity)),
+                    enabled = !isBusy && line.isActive,
+                    onChange = onQuantity,
+                )
+            }
+            if (issue != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        when (issue) {
+                            CartIssue.NOT_ENOUGH_STOCK -> "${issue.message} : plus que ${line.stock} disponible(s)"
+                            else -> "${issue.message} : retirez cet article"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }
 }
 
+/** Sélecteur de quantité en pilule grise : « – » blanc, « + » plein (action principale). */
 @Composable
 private fun QuantityStepper(quantity: Int, max: Int, enabled: Boolean, onChange: (Int) -> Unit) {
-    // « – » cerclé (action secondaire), « + » plein (action principale).
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedIconButton(onClick = { onChange(quantity - 1) }, enabled = enabled, modifier = Modifier.size(32.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(4.dp),
+    ) {
+        FilledIconButton(
+            onClick = { onChange(quantity - 1) },
+            enabled = enabled,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.size(32.dp),
+        ) {
             Icon(Icons.Outlined.Remove, contentDescription = "Diminuer la quantité", modifier = Modifier.size(16.dp))
         }
         Text(
@@ -224,23 +296,29 @@ private fun QuantityStepper(quantity: Int, max: Int, enabled: Boolean, onChange:
     }
 }
 
+/** Total dans la carte marine, bouton blanc : la dernière étape avant la validation. */
 @Composable
 private fun CheckoutBar(summary: CartSummary, onCheckout: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 8.dp,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    BrandCard(
+        modifier = Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        contentPadding = 20.dp,
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Total (${summary.itemCount} article${if (summary.itemCount > 1) "s" else ""})", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text(formatPrice(summary.total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Total · ${summary.itemCount} article${if (summary.itemCount > 1) "s" else ""}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+                Text(formatPrice(summary.total), style = MaterialTheme.typography.headlineMedium, color = Color.White)
             }
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = onCheckout, enabled = summary.canCheckout, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(if (summary.canCheckout) "Passer commande" else "Corrigez les articles signalés")
-            }
+            if (summary.orderCount > 1) WhitePill("${summary.orderCount} commandes")
         }
+        Spacer(Modifier.height(16.dp))
+        WhiteButton(
+            text = if (summary.canCheckout) "Passer commande" else "Corrigez les articles signalés",
+            onClick = onCheckout,
+            enabled = summary.canCheckout,
+        )
     }
 }

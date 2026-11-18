@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 /** Coins des champs : accordés aux cartes (24 dp) et aux boutons (pilule). */
-private val FieldShape = RoundedCornerShape(12.dp)
+val FieldShape = RoundedCornerShape(12.dp)
 
 /** Champ texte avec icône et message d'erreur sous le champ. */
 @Composable

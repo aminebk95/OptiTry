@@ -26,6 +26,10 @@ import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.feature.auth.ui.login.LoginScreen
 import isimm.ing1x.projetsem.feature.auth.ui.register.RegisterScreen
+import isimm.ing1x.projetsem.feature.auth.ui.reset.ResetPasswordScreen
+import androidx.navigation.toRoute
+import androidx.compose.foundation.isSystemInDarkTheme
+import isimm.ing1x.projetsem.feature.auth.ui.components.StatusBarIcons
 import isimm.ing1x.projetsem.feature.auth.ui.role.RoleChoiceScreen
 
 /**
@@ -43,6 +47,10 @@ fun RootScreen() {
 
     val sessionViewModel: SessionViewModel = viewModel(factory = SessionViewModel.Factory)
     val session by sessionViewModel.state.collectAsStateWithLifecycle()
+
+    // Hors des écrans de connexion (bandeau marine, icônes blanches) : icônes
+    // de la barre d'état selon le thème.
+    if (session !is SessionState.SignedOut) StatusBarIcons(darkIcons = !isSystemInDarkTheme())
 
     // contentKey : on n'anime que les changements d'ESPACE, pas les mises à
     // jour internes (ex. Opticien(hasShop=false) -> Opticien(hasShop=true)).
@@ -90,7 +98,16 @@ private fun AuthNavHost() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = LoginRoute) {
         composable<LoginRoute> {
-            LoginScreen(onNavigateToRegister = { navController.navigate(RegisterRoute) })
+            LoginScreen(
+                onNavigateToRegister = { navController.navigate(RegisterRoute) },
+                onForgotPassword = { email -> navController.navigate(ResetPasswordRoute(email)) },
+            )
+        }
+        composable<ResetPasswordRoute> { entry ->
+            ResetPasswordScreen(
+                initialEmail = entry.toRoute<ResetPasswordRoute>().email,
+                onBack = { navController.popBackStack() },
+            )
         }
         composable<RegisterRoute> {
             RegisterScreen(onBack = { navController.popBackStack() })

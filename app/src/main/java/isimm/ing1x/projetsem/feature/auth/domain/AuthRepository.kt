@@ -38,5 +38,17 @@ interface AuthRepository {
      */
     suspend fun signInWithGoogle(activityContext: Context)
 
+    /**
+     * Mot de passe oublié, étape 1 : Supabase envoie par email un code à
+     * usage unique (le modèle d'email « Reset password » doit afficher {{ .Token }}).
+     */
+    suspend fun sendPasswordResetCode(email: String)
+
+    /**
+     * Étape 2 : vérifie le code (ce qui ouvre une session) puis enregistre le
+     * nouveau mot de passe. L'utilisateur est ensuite connecté.
+     */
+    suspend fun resetPassword(email: String, code: String, newPassword: String)
+
     suspend fun signOut()
 }

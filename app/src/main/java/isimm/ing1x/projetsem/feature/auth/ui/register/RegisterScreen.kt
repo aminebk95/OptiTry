@@ -32,6 +32,8 @@ import isimm.ing1x.projetsem.feature.auth.ui.components.AuthLayout
 import isimm.ing1x.projetsem.feature.auth.ui.components.ErrorBanner
 import isimm.ing1x.projetsem.feature.auth.ui.components.GoogleButton
 import isimm.ing1x.projetsem.feature.auth.ui.components.OrDivider
+import isimm.ing1x.projetsem.feature.auth.ui.components.StatusBarIcons
+import androidx.compose.foundation.isSystemInDarkTheme
 
 @Composable
 fun RegisterScreen(
@@ -44,6 +46,8 @@ fun RegisterScreen(
 
     val sentTo = state.confirmationSentTo
     if (sentTo != null) {
+        // Fond clair ici (pas de bandeau marine) : icônes sombres.
+        StatusBarIcons(darkIcons = !isSystemInDarkTheme())
         EmptyView(
             title = "Vérifiez votre boîte mail",
             message = "Un lien de confirmation a été envoyé à $sentTo. " +

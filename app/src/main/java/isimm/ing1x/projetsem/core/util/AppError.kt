@@ -69,6 +69,10 @@ object AppError {
                 "Mot de passe trop faible."
             "email_not_confirmed" in lower || "email not confirmed" in lower ->
                 "Email non confirmé : cliquez sur le lien reçu par email."
+            "otp_expired" in lower || "token has expired or is invalid" in lower ->
+                "Code incorrect ou expiré. Vérifiez-le ou demandez-en un nouveau."
+            "same_password" in lower || "different from the old password" in lower ->
+                "Choisissez un mot de passe différent de l'ancien."
             "rate limit" in lower || "over_email_send_rate_limit" in lower ->
                 "Trop de tentatives. Réessayez dans quelques minutes."
             "provider is not enabled" in lower || "provider_disabled" in lower ->

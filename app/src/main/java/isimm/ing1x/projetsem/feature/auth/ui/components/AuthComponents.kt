@@ -41,7 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -137,17 +137,23 @@ fun AuthLayout(
     }
 }
 
-/** Icônes de la barre d'état en blanc tant que l'écran (bandeau marine) est affiché. */
+/** Icônes de la barre d'état en blanc, sur le bandeau marine. */
 @Composable
-private fun LightStatusBarIcons() {
+private fun LightStatusBarIcons() = StatusBarIcons(darkIcons = false)
+
+/**
+ * Couleur des icônes de la barre d'état. Pas de restauration à la sortie de
+ * l'écran : entre deux écrans, l'ancien se retirerait APRÈS l'arrivée du
+ * nouveau et écraserait son réglage. Chaque écran fixe donc le sien
+ * (RootScreen le remet pour les espaces client / opticien).
+ */
+@Composable
+fun StatusBarIcons(darkIcons: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(view) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkIcons
     }
 }
 

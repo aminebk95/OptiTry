@@ -10,7 +10,10 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
 import isimm.ing1x.projetsem.feature.auth.domain.AuthState
 import isimm.ing1x.projetsem.feature.auth.domain.SignUpResult
+import io.github.jan.supabase.auth.OtpType
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.buildJsonObject
@@ -68,6 +71,20 @@ class SupabaseAuthRepository(
             idToken = token.idToken
             provider = Google
             nonce = token.rawNonce
+        }
+    }
+
+    override suspend fun sendPasswordResetCode(email: String) {
+        supabase.auth.resetPasswordForEmail(email.trim())
+    }
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String) {
+        // NonCancellable : la vérification du code ouvre une session, ce qui
+        // fait quitter les écrans de connexion (et annulerait leur ViewModel)
+        // avant l'enregistrement du nouveau mot de passe.
+        withContext(NonCancellable) {
+            supabase.auth.verifyEmailOtp(type = OtpType.Email.RECOVERY, email = email.trim(), token = code.trim())
+            supabase.auth.updateUser { password = newPassword }
         }
     }
 

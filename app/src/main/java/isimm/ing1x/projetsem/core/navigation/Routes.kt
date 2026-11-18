@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 // --- Authentification
 @Serializable object LoginRoute
 @Serializable object RegisterRoute
+/** [email] : celui déjà saisi sur l'écran de connexion, pour ne pas le retaper. */
+@Serializable data class ResetPasswordRoute(val email: String = "")
 
 // --- Espace client
 @Serializable object ClientHomeRoute

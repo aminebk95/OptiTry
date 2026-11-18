@@ -32,6 +32,7 @@ import isimm.ing1x.projetsem.feature.auth.ui.components.OrDivider
 @Composable
 fun LoginScreen(
     onNavigateToRegister: () -> Unit,
+    onForgotPassword: (email: String) -> Unit,
     viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -69,12 +70,18 @@ fun LoginScreen(
             },
         )
 
+        TextButton(
+            onClick = { onForgotPassword(state.email.trim()) },
+            enabled = !state.isBusy,
+            modifier = Modifier.align(Alignment.End),
+        ) { Text("Mot de passe oublié ?") }
+
         state.errorMessage?.let {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             ErrorBanner(it)
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
         LoadingButton(
             text = "Se connecter",
             onClick = {

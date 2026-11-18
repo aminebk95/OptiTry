@@ -95,3 +95,31 @@ Avec Google, la photo du compte Gmail devient la photo de profil OptiTry : elle 
 recopiée dans `profiles.avatar_url` à l'inscription, et aussi quand un compte créé par
 e-mail se connecte ensuite avec Google (trigger `on_auth_user_updated`). Sur une base
 installée avant le 17/11/2026, exécuter une fois `supabase/fix-google-avatar.sql`.
+
+## 3. Mot de passe oublié
+
+L'application n'a pas de page web : la réinitialisation se fait **par code**. L'utilisateur
+saisit son email, reçoit un code à usage unique, puis le tape dans l'application avec son
+nouveau mot de passe (il est alors connecté).
+
+Par défaut, l'email de Supabase ne contient qu'un **lien**. Il faut y ajouter le **code** :
+
+1. Supabase → **Authentication** → **Emails** (ou *Email Templates*) → **Reset Password**.
+2. Remplacer le contenu (*Message body*) par :
+   ```html
+   <h2>OptiTry — nouveau mot de passe</h2>
+   <p>Votre code : <strong style="font-size:24px">{{ .Token }}</strong></p>
+   <p>Saisissez-le dans l'application. Il expire dans une heure.</p>
+   <p>Vous n'avez rien demandé ? Ignorez cet email.</p>
+   ```
+3. **Save**.
+
+À savoir :
+- **Limite d'envoi** : avec le serveur d'email intégré de Supabase (offre gratuite), seuls
+  quelques emails par heure sont envoyés, et uniquement aux adresses des **membres de
+  l'équipe du projet**. Pour tester, utiliser l'adresse du compte Supabase, ou configurer
+  un SMTP (*Authentication → Emails → SMTP Settings*).
+- Les comptes de démo (`@demo.optitry.tn`) n'existent pas réellement : ils ne reçoivent
+  aucun email.
+- Longueur du code : 6 chiffres par défaut (*Authentication → Providers → Email → Email
+  OTP Length*) ; l'application accepte de 6 à 10 chiffres.

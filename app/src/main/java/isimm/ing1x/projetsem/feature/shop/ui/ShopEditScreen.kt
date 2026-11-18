@@ -42,7 +42,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.statusBarsPadding
+import isimm.ing1x.projetsem.core.ui.components.PageHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,7 +91,13 @@ fun ShopEditScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (state.isCreation) "Créer ma boutique" else "Ma boutique") }) },
+        topBar = {
+            PageHeader(
+                title = if (state.isCreation) "Créer ma boutique" else "Ma boutique",
+                subtitle = if (state.isCreation) "Vos clients la verront dans le catalogue" else "Informations visibles par vos clients",
+                modifier = Modifier.statusBarsPadding(),
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when {

@@ -13,21 +13,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RemoveShoppingCart
+import androidx.compose.ui.graphics.vector.ImageVector
+import isimm.ing1x.projetsem.core.ui.components.PageHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,16 +65,17 @@ fun ShopFramesScreen(
     // Rechargé à chaque affichage (ex. retour après création d'un article).
     LaunchedEffect(Unit) { viewModel.load() }
 
+    // Pas de bouton flottant « Ajouter » : c'est le « + » central de la barre du bas.
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Mes articles") }) },
-        floatingActionButton = {
-            if (state is ShopFramesUiState.Content) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddFrame,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Ajouter") },
-                )
-            }
+        topBar = {
+            val content = state as? ShopFramesUiState.Content
+            PageHeader(
+                title = "Mes articles",
+                subtitle = content?.frames?.takeIf { it.isNotEmpty() }?.let { frames ->
+                    "${frames.size} article(s) · ${frames.count { it.isActive }} en vente"
+                },
+                modifier = Modifier.statusBarsPadding(),
+            )
         },
     ) { padding ->
         val modifier = Modifier.padding(padding)
@@ -98,15 +104,9 @@ fun ShopFramesScreen(
                     if (s.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     LazyColumn(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        item {
-                            Text(
-                                "${s.frames.size} article(s) · ${s.frames.count { it.isActive }} en vente",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        item { StockOverview(s.frames) }
                         items(s.frames, key = { it.id }) { frame ->
                             FrameRow(frame, onClick = { onOpenFrame(frame.id) })
                         }
@@ -121,7 +121,8 @@ fun ShopFramesScreen(
 private fun FrameRow(frame: Frame, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -129,7 +130,7 @@ private fun FrameRow(frame: Frame, onClick: () -> Unit) {
                 imageUrl = frame.thumbnailUrl,
                 shape = frame.shape,
                 contentDescription = frame.displayName,
-                modifier = Modifier.size(76.dp).clip(MaterialTheme.shapes.small),
+                modifier = Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -163,7 +164,48 @@ private fun FrameRow(frame: Frame, onClick: () -> Unit) {
 
 @Composable
 private fun Badge(text: String, container: Color, content: Color) {
-    Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.small) {
+    Surface(color = container, contentColor = content, shape = CircleShape) {
         Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+    }
+}
+
+/** Aperçu du stock : en vente, en rupture, avec essayage 3D (tuiles blanches). */
+@Composable
+private fun StockOverview(frames: List<Frame>) {
+    val c = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+        MiniTile(
+            "En vente", frames.count { it.isActive }, Icons.Outlined.CheckCircle,
+            c.tertiaryContainer to c.onTertiaryContainer, Modifier.weight(1f),
+        )
+        MiniTile(
+            "Rupture", frames.count { it.stock == 0 }, Icons.Outlined.RemoveShoppingCart,
+            c.errorContainer to c.onErrorContainer, Modifier.weight(1f),
+        )
+        MiniTile(
+            "Essayage 3D", frames.count { it.has3dModel }, Icons.Outlined.ViewInAr,
+            c.primaryContainer to c.onPrimaryContainer, Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun MiniTile(label: String, value: Int, icon: ImageVector, iconColors: Pair<Color, Color>, modifier: Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            androidx.compose.foundation.layout.Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(32.dp).background(iconColors.first, CircleShape),
+            ) {
+                Icon(icon, contentDescription = null, tint = iconColors.second, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("$value", style = MaterialTheme.typography.titleLarge)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
     }
 }

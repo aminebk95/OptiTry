@@ -1,6 +1,7 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.home
 
 import isimm.ing1x.projetsem.core.ui.components.UserAvatar
+import isimm.ing1x.projetsem.core.ui.components.RoundIconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -335,20 +336,6 @@ private fun SearchShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /** Bouton rond blanc (en-tête de l'accueil). */
-@Composable
-private fun RoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    FilledIconButton(
-        onClick = onClick,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        modifier = Modifier.size(48.dp),
-    ) {
-        Icon(icon, contentDescription = label)
-    }
-}
-
 /** Pastille « forme de monture » : dessin de la forme dans un rond + nom. */
 @Composable
 private fun ShapeChip(shape: FrameShape, onClick: () -> Unit) {

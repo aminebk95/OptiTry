@@ -1,28 +1,23 @@
 package isimm.ing1x.projetsem.feature.orders.ui.list
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import isimm.ing1x.projetsem.core.ui.components.PageHeader
+import isimm.ing1x.projetsem.core.ui.components.PillFilters
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -132,13 +127,11 @@ fun OrdersListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(if (asShop) "Commandes reçues" else "Mes commandes") },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
-                    }
-                },
+            PageHeader(
+                title = if (asShop) "Commandes reçues" else "Mes commandes",
+                subtitle = if (asShop) "Confirmez, préparez et suivez vos ventes" else "Suivi de vos achats",
+                onBack = onBack,
+                modifier = Modifier.statusBarsPadding(),
             )
         },
     ) { padding ->
@@ -148,18 +141,13 @@ fun OrdersListScreen(
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = { viewModel.load() })
             else -> Column(modifier) {
                 if (asShop) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    ) {
-                        OrderFilter.entries.forEach { f ->
-                            FilterChip(
-                                selected = state.filter == f,
-                                onClick = { viewModel.setFilter(f) },
-                                label = { Text("${f.label} (${state.count(f)})") },
-                            )
-                        }
-                    }
+                    PillFilters(
+                        options = OrderFilter.entries,
+                        selected = state.filter,
+                        label = { it.label },
+                        count = { state.count(it) },
+                        onSelect = viewModel::setFilter,
+                    )
                 }
                 PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = { viewModel.load(isRefresh = true) }) {
                     if (state.visibleOrders.isEmpty()) {
@@ -177,9 +165,10 @@ fun OrdersListScreen(
                             items(state.visibleOrders, key = { it.id }) { order ->
                                 Card(
                                     onClick = { onOpenOrder(order.id) },
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                                    shape = RoundedCornerShape(24.dp),
                                 ) {
-                                    Column(Modifier.padding(16.dp)) { OrderSummaryContent(order, showClient = asShop) }
+                                    Column(Modifier.padding(20.dp)) { OrderSummaryContent(order, showClient = asShop) }
                                 }
                             }
                         }

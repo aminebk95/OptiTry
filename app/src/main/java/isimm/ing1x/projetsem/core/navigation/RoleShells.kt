@@ -1,11 +1,11 @@
 package isimm.ing1x.projetsem.core.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingCart
@@ -61,7 +60,8 @@ private val opticienTabs = listOf(
     TopLevelTab(ShopFramesRoute, "Articles", Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
     TopLevelTab(ShopOrdersRoute, "Commandes", Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong),
     TopLevelTab(ShopProfileRoute, "Boutique", Icons.Outlined.Storefront, Icons.Filled.Storefront),
-    TopLevelTab(AccountRoute, "Profil", Icons.Outlined.Person, Icons.Filled.Person),
+    // Profil : via l'avatar de l'accueil (comme côté client), ce qui laisse la
+    // place au « + » central (ajouter une monture).
 )
 
 /** Espace client (l'analyse du visage arrive en Phase 7). */
@@ -169,19 +169,38 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
     // Destination de départ figée à l'ouverture : la changer après la création
     // de la boutique réinitialiserait la navigation.
     val startDestination = remember { if (hasShop) DashboardRoute else ShopProfileRoute }
-    TabsScaffold(tabs = opticienTabs, startDestination = startDestination) { navController ->
+    TabsScaffold(
+        tabs = opticienTabs,
+        startDestination = startDestination,
+        // Sans boutique, un article ne peut pas être publié (RLS) : on y mène d'abord.
+        centerAction = CenterAction("Ajouter une monture", Icons.Filled.Add) {
+            it.navigate(if (hasShop) FrameEditRoute() else ShopProfileRoute) { launchSingleTop = true }
+        },
+    ) { navController ->
+        val openTab: (Any) -> Unit = { route ->
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
         composable<DashboardRoute> {
             DashboardScreen(
-                onOpenOrders = { navController.navigate(ShopOrdersRoute) { launchSingleTop = true } },
+                userName = profile.fullName,
+                userPhotoUrl = profile.avatarUrl,
+                onOpenOrders = { openTab(ShopOrdersRoute) },
                 onOpenFrame = { id -> navController.navigate(FrameEditRoute(id)) },
-                onGoToShop = { navController.navigate(ShopProfileRoute) { launchSingleTop = true } },
+                onOpenFrames = { openTab(ShopFramesRoute) },
+                onAddFrame = { navController.navigate(FrameEditRoute()) },
+                onGoToShop = { openTab(ShopProfileRoute) },
+                onOpenProfile = { navController.navigate(AccountRoute) },
             )
         }
         composable<ShopFramesRoute> {
             ShopFramesScreen(
                 onAddFrame = { navController.navigate(FrameEditRoute()) },
                 onOpenFrame = { id -> navController.navigate(FrameEditRoute(id)) },
-                onGoToShop = { navController.navigate(ShopProfileRoute) { launchSingleTop = true } },
+                onGoToShop = { openTab(ShopProfileRoute) },
             )
         }
         composable<FrameEditRoute> { entry ->
@@ -215,6 +234,8 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
         composable<ShopProfileRoute> {
             ShopEditScreen(onShopCreated = onShopCreated)
         }
-        composable<AccountRoute> { AccountScreen(profile = profile, onSignOut = onSignOut) }
+        composable<AccountRoute> {
+            AccountScreen(profile = profile, onSignOut = onSignOut, onBack = { navController.popBackStack() })
+        }
     }
 }

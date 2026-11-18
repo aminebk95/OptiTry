@@ -52,8 +52,15 @@ data class TopLevelTab(
     val selectedIcon: ImageVector,
 )
 
-/** Bouton central de la barre (logo OptiTry), ex. « Analyser mon visage ». */
-data class CenterAction(val label: String, val onClick: (NavHostController) -> Unit)
+/**
+ * Bouton central de la barre : logo OptiTry (client, « Analyser mon visage »)
+ * ou une icône ([icon], ex. « + » pour l'opticien).
+ */
+data class CenterAction(
+    val label: String,
+    val icon: ImageVector? = null,
+    val onClick: (NavHostController) -> Unit,
+)
 
 /**
  * Squelette commun aux espaces client et opticien : barre d'onglets flottante
@@ -90,7 +97,8 @@ fun TabsScaffold(
                             restoreState = true
                         }
                     },
-                    centerAction = centerAction?.let { action -> action.label to { action.onClick(navController) } },
+                    centerAction = centerAction,
+                    onCenterClick = { centerAction?.onClick?.invoke(navController) },
                 )
             }
         },
@@ -118,7 +126,8 @@ private fun FloatingTabBar(
     currentDestination: NavDestination?,
     badges: Map<Any, Int>,
     onSelect: (TopLevelTab) -> Unit,
-    centerAction: Pair<String, () -> Unit>?,
+    centerAction: CenterAction?,
+    onCenterClick: () -> Unit,
 ) {
     val navy = MaterialTheme.colorScheme.primary
     Box(
@@ -139,7 +148,7 @@ private fun FloatingTabBar(
         ) {
             val middle = tabs.size / 2
             tabs.forEachIndexed { index, tab ->
-                if (centerAction != null && index == middle) CenterButton(centerAction.first, centerAction.second)
+                if (centerAction != null && index == middle) CenterButton(centerAction.label, centerAction.icon, onCenterClick)
                 val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
                 TabButton(tab, selected, badges[tab.route] ?: 0) { onSelect(tab) }
             }
@@ -173,7 +182,7 @@ private fun TabButton(tab: TopLevelTab, selected: Boolean, count: Int, onClick: 
 }
 
 @Composable
-private fun CenterButton(label: String, onClick: () -> Unit) {
+private fun CenterButton(label: String, icon: ImageVector?, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -183,6 +192,10 @@ private fun CenterButton(label: String, onClick: () -> Unit) {
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
     ) {
-        Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(30.dp))
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
+        } else {
+            Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(30.dp))
+        }
     }
 }

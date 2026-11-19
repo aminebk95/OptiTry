@@ -159,15 +159,18 @@ fun AccountScreen(
                 StatsCard(stats)
             }
 
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { viewModel.startPhoneEdit(profile.phone) },
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (missingPhone) "Ajouter mon numéro" else "Modifier mon numéro")
+            // Numéro absent : la ligne de contact et l'encadré ci-dessous suffisent.
+            if (!missingPhone) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { viewModel.startPhoneEdit(profile.phone) },
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Modifier mon numéro")
+                }
             }
 
             // Compte Google sans numéro : sans lui, l'opticien ne peut pas joindre le client.

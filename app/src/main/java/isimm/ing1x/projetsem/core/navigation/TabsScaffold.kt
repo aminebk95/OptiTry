@@ -193,12 +193,14 @@ private fun CenterButton(label: String, icon: ImageVector?, onClick: () -> Unit)
         modifier = Modifier
             .size(52.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
+            // Marine de la marque dans les deux thèmes (le « primary » du thème
+            // sombre est un bleu clair : logo blanc illisible dessus).
+            .background(isimm.ing1x.projetsem.core.ui.components.BrandNavy)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
         } else {
             Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(30.dp))
         }

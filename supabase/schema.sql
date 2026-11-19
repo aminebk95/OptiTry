@@ -21,8 +21,12 @@ create extension if not exists pg_trgm with schema extensions;
 -- -----------------------------------------------------------------------------
 create type public.user_role as enum ('client', 'opticien', 'admin');
 
+-- Clés du modèle IA (ml/face_shape_rules.json) : rectangle, square, round,
+-- oval, cat_eye (= papillon), aviator, wayfarer, browline, geometric
+-- (= geometrique), oversized (= oversize), rimless (= sans_monture).
 create type public.frame_shape as enum
-  ('rectangulaire', 'carree', 'ronde', 'ovale', 'aviateur', 'papillon', 'wayfarer');
+  ('rectangulaire', 'carree', 'ronde', 'ovale', 'aviateur', 'papillon', 'wayfarer',
+   'browline', 'geometrique', 'oversize', 'sans_monture');
 
 create type public.frame_gender as enum ('homme', 'femme', 'unisexe', 'enfant');
 
@@ -140,42 +144,46 @@ create table public.face_profiles (
   shape       public.face_shape not null,
   confidence  real not null check (confidence between 0 and 1),
   measures    jsonb not null default '{}'::jsonb,
+  -- Probabilités du modèle IA, clés = valeurs de face_shape (« coeur »…).
+  -- NULL pour une analyse heuristique. Jamais de photo en base.
+  probabilities jsonb check (probabilities is null or jsonb_typeof(probabilities) = 'object'),
   created_at  timestamptz not null default now()
 );
 
 -- Table de correspondance forme du visage -> forme de monture (recommandations)
--- weight : 1 = idéale, 0.5 = convient (absent = déconseillée / neutre).
+-- weight : score BRUT des règles du modèle (ml/face_shape_rules.json), de -2
+-- (à éviter) à 2 (idéal), 0 = neutre. Règle du contraste des opticiens :
+-- la monture compense la forme du visage. Combiné aux probabilités du modèle
+-- par public.face_frame_score (même calcul que l'application).
 create table public.face_frame_match (
   face_shape   public.face_shape not null,
   frame_shape  public.frame_shape not null,
-  weight       real not null check (weight > 0 and weight <= 1),
+  weight       real not null,
+  constraint face_frame_match_weight_check check (weight between -2 and 2),
   primary key (face_shape, frame_shape)
 );
 
--- Règle générale des opticiens : contraster la monture avec le visage
--- (visage rond -> monture anguleuse, visage anguleux -> monture arrondie,
--- visage long -> monture haute, visage large en haut -> monture légère en haut).
 insert into public.face_frame_match (face_shape, frame_shape, weight) values
-  -- Ovale : proportions équilibrées, presque tout convient
-  ('ovale', 'rectangulaire', 1), ('ovale', 'carree', 1), ('ovale', 'wayfarer', 1),
-  ('ovale', 'aviateur', 1), ('ovale', 'ronde', 0.5), ('ovale', 'papillon', 0.5),
-  ('ovale', 'ovale', 0.5),
-  -- Ronde : des angles pour structurer et allonger
-  ('ronde', 'rectangulaire', 1), ('ronde', 'carree', 1), ('ronde', 'wayfarer', 1),
-  ('ronde', 'papillon', 0.5), ('ronde', 'aviateur', 0.5),
-  -- Carrée : des courbes pour adoucir la mâchoire
-  ('carree', 'ronde', 1), ('carree', 'ovale', 1), ('carree', 'aviateur', 1),
-  ('carree', 'papillon', 0.5),
-  -- Rectangulaire (longue) : montures hautes / larges pour raccourcir
-  ('rectangulaire', 'aviateur', 1), ('rectangulaire', 'ronde', 1),
-  ('rectangulaire', 'wayfarer', 1), ('rectangulaire', 'carree', 0.5),
-  ('rectangulaire', 'papillon', 0.5),
-  -- Cœur : front large, menton fin -> bas de monture marqué, haut léger
-  ('coeur', 'ovale', 1), ('coeur', 'ronde', 1), ('coeur', 'aviateur', 1),
-  ('coeur', 'rectangulaire', 0.5),
-  -- Diamant : pommettes larges -> souligner le front et les yeux
-  ('diamant', 'papillon', 1), ('diamant', 'ovale', 1), ('diamant', 'ronde', 0.5),
-  ('diamant', 'rectangulaire', 0.5);
+  -- Cœur (Heart) : Réduire la largeur du haut du visage et équilibrer le bas.
+  ('coeur', 'rectangulaire', 1), ('coeur', 'carree', 0), ('coeur', 'ronde', 2), ('coeur', 'ovale', 2),
+  ('coeur', 'papillon', -2), ('coeur', 'aviateur', 2), ('coeur', 'browline', -2), ('coeur', 'wayfarer', 1),
+  ('coeur', 'geometrique', -1), ('coeur', 'oversize', -1), ('coeur', 'sans_monture', 2),
+  -- Allongé (Oblong) : Raccourcir visuellement le visage et ajouter de la largeur.
+  ('rectangulaire', 'rectangulaire', 0), ('rectangulaire', 'carree', 2), ('rectangulaire', 'ronde', 1), ('rectangulaire', 'ovale', -1),
+  ('rectangulaire', 'papillon', 0), ('rectangulaire', 'aviateur', 1), ('rectangulaire', 'browline', 2), ('rectangulaire', 'wayfarer', 1),
+  ('rectangulaire', 'geometrique', 1), ('rectangulaire', 'oversize', 2), ('rectangulaire', 'sans_monture', -2),
+  -- Ovale (Oval) : Conserver l'équilibre naturel : presque toutes les formes conviennent.
+  ('ovale', 'rectangulaire', 2), ('ovale', 'carree', 2), ('ovale', 'ronde', 1), ('ovale', 'ovale', 1),
+  ('ovale', 'papillon', 1), ('ovale', 'aviateur', 2), ('ovale', 'browline', 1), ('ovale', 'wayfarer', 2),
+  ('ovale', 'geometrique', 1), ('ovale', 'oversize', 0), ('ovale', 'sans_monture', 1),
+  -- Rond (Round) : Structurer et allonger le visage avec des lignes droites.
+  ('ronde', 'rectangulaire', 2), ('ronde', 'carree', 2), ('ronde', 'ronde', -2), ('ronde', 'ovale', -1),
+  ('ronde', 'papillon', 1), ('ronde', 'aviateur', 0), ('ronde', 'browline', 1), ('ronde', 'wayfarer', 2),
+  ('ronde', 'geometrique', 2), ('ronde', 'oversize', 0), ('ronde', 'sans_monture', -1),
+  -- Carré (Square) : Adoucir les angles avec des courbes.
+  ('carree', 'rectangulaire', -2), ('carree', 'carree', -2), ('carree', 'ronde', 2), ('carree', 'ovale', 2),
+  ('carree', 'papillon', 2), ('carree', 'aviateur', 1), ('carree', 'browline', 0), ('carree', 'wayfarer', -1),
+  ('carree', 'geometrique', -2), ('carree', 'oversize', 0), ('carree', 'sans_monture', 1);
 
 -- -----------------------------------------------------------------------------
 -- Favoris et panier

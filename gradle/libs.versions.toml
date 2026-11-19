@@ -15,6 +15,10 @@ credentials = "1.5.0"
 googleid = "1.1.1"
 coil = "3.3.0"
 webkit = "1.14.0"
+litert = "1.4.0"
+mlkitFaceDetection = "16.1.7"
+camerax = "1.4.2"
+exifinterface = "1.4.1"
 junit = "4.13.2"
 junitVersion = "1.2.1"
 espressoCore = "3.6.1"
@@ -57,6 +61,15 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 
 # WebView du module tryon (WebViewAssetLoader)
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+
+# Forme du visage sur l'appareil : modèle TFLite (LiteRT), détection de
+# visage (ML Kit, modèle intégré), caméra (CameraX), orientation EXIF
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
+mlkit-face-detection = { group = "com.google.mlkit", name = "face-detection", version.ref = "mlkitFaceDetection" }
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 
 # Tests
 junit = { group = "junit", name = "junit", version.ref = "junit" }

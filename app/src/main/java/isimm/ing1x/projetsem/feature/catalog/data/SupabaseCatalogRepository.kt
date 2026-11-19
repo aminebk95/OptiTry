@@ -80,6 +80,9 @@ class SupabaseCatalogRepository(
                         order("rating_count", Order.DESCENDING)
                     }
                     SortOption.POPULAR -> order("sales_count", Order.DESCENDING)
+                    // Ordre final calculé dans l'application (CatalogViewModel) ;
+                    // à score égal, les plus récentes d'abord.
+                    SortOption.RECOMMENDED -> order("created_at", Order.DESCENDING)
                 }
                 limit(limit.toLong())
             }

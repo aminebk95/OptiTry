@@ -36,6 +36,8 @@ import isimm.ing1x.projetsem.feature.catalog.ui.home.ClientHomeScreen
 import isimm.ing1x.projetsem.feature.catalog.ui.list.CatalogScreen
 import isimm.ing1x.projetsem.feature.tryon.TryOnScreen
 import isimm.ing1x.projetsem.feature.faceshape.ui.FaceAnalysisScreen
+import isimm.ing1x.projetsem.feature.faceshape.ui.ml.FaceShapeScreen
+import isimm.ing1x.projetsem.feature.catalog.domain.model.SortOption
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import isimm.ing1x.projetsem.OptiTryApp
@@ -77,7 +79,7 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
         startDestination = ClientHomeRoute,
         badges = mapOf(CartRoute to cartCount),
         // Bouton central (logo) : l'analyse du visage, fonction phare de l'application.
-        centerAction = CenterAction("Analyser mon visage") { it.navigate(FaceAnalysisRoute) },
+        centerAction = CenterAction("Trouver mes lunettes idéales") { it.navigate(FaceShapeRoute) },
     ) { navController ->
         val openFrame: (String) -> Unit = { id -> navController.navigate(FrameDetailRoute(id)) }
         // Ouvre un onglet comme un clic dans la barre (état de chaque onglet conservé).
@@ -97,7 +99,7 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
                 onOpenFrame = openFrame,
                 onOpenCatalog = openCatalog,
                 onOpenShop = { shopId -> navController.navigate(CatalogRoute(shopId)) },
-                onAnalyzeFace = { navController.navigate(FaceAnalysisRoute) },
+                onAnalyzeFace = { navController.navigate(FaceShapeRoute) },
                 onOpenShape = { shape -> navController.navigate(CatalogRoute(shape = shape.name)) },
                 onOpenOrders = { navController.navigate(MyOrdersRoute) },
                 onOpenProfile = { navController.navigate(AccountRoute) },
@@ -143,6 +145,16 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
             )
         }
         composable<TryOnRoute> { TryOnScreen(onBack = { navController.popBackStack() }) }
+        composable<FaceShapeRoute> {
+            FaceShapeScreen(
+                onBack = { navController.popBackStack() },
+                onOpenFrame = openFrame,
+                onTryOn = { id -> navController.navigate(TryOnRoute(id)) },
+                onOpenRecommendedCatalog = { navController.navigate(CatalogRoute(sort = SortOption.RECOMMENDED.name)) },
+            )
+        }
+        // Ancienne analyse heuristique (WebView) : plus aucun point d'entrée,
+        // gardée en repli (il suffit de naviguer vers FaceAnalysisRoute).
         composable<FaceAnalysisRoute> {
             FaceAnalysisScreen(
                 onBack = { navController.popBackStack() },

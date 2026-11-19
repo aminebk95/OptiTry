@@ -14,14 +14,23 @@ import kotlinx.serialization.Serializable
 @Serializable object ClientHomeRoute
 /** Catalogue, éventuellement filtré sur une boutique ou « adapté à mon visage » (après l'analyse). */
 /** [shape] : nom d'une FrameShape pour ouvrir le catalogue déjà filtré (accueil « Par forme »). */
-@Serializable data class CatalogRoute(val shopId: String? = null, val faceMatch: Boolean = false, val shape: String? = null)
+/** [sort] : nom d'un SortOption (ex. « RECOMMENDED » depuis le résultat de l'analyse). */
+@Serializable data class CatalogRoute(
+    val shopId: String? = null,
+    val faceMatch: Boolean = false,
+    val shape: String? = null,
+    val sort: String? = null,
+)
 @Serializable object FavoritesRoute
 @Serializable object CartRoute
 @Serializable data class FrameDetailRoute(val frameId: String)
 /** Essayage virtuel (plein écran, sans barre d'onglets). */
 @Serializable data class TryOnRoute(val frameId: String)
 /** Analyse de la forme du visage (plein écran). */
+/** Ancienne analyse heuristique (module web) : débranchée, gardée en repli. */
 @Serializable object FaceAnalysisRoute
+/** « Trouver mes lunettes idéales » : selfie + modèle de forme du visage sur l'appareil. */
+@Serializable object FaceShapeRoute
 /** Validation du panier (réception, paiement, confirmation). */
 @Serializable object CheckoutRoute
 @Serializable object MyOrdersRoute

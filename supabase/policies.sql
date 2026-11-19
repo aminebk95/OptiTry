@@ -230,6 +230,7 @@ grant execute on function
   public.my_role(),
   public.can_review(uuid),
   public.face_shape_label(public.face_shape),
+  public.face_frame_score(jsonb, public.frame_shape),
   public.order_transition_allowed(public.order_status, public.order_status, public.delivery_mode)
   to anon, authenticated;
 

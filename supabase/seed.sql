@@ -106,24 +106,24 @@ from (values
   ('f0000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'Carthage Eyewear', 'Byrsa',          289, 8,  'wayfarer',      'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 52, 18, 145, 'black-glb',    340, 80),
   ('f0000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000001', 'Carthage Eyewear', 'Salammbô',       319, 6,  'aviateur',      'femme',   'Métal',   'Doré',    '#d4af37', 56, 15, 140, 'aviator-glb',  210, 75),
   ('f0000000-0000-4000-8000-000000000003', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Pilote',         449, 5,  'aviateur',      'homme',   'Métal',   'Doré',    '#d4af37', 58, 14, 140, 'aviator-glb',  420, 70),
-  ('f0000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Horizon',        259, 10, 'rectangulaire', 'unisexe', 'Métal',   'Argent',  '#c8c9cc', 53, 18, 145, 'titanium-glb', 150, 65),
-  ('f0000000-0000-4000-8000-000000000005', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Kasbah',         199, 12, 'rectangulaire', 'homme',   'Acétate', 'Noir',    '#1a1a1a', 54, 17, 145, 'black-glb',    95,  60),
-  ('f0000000-0000-4000-8000-000000000006', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Jasmin',         229, 0,  'rectangulaire', 'femme',   'Métal',   'Rose',    '#d1495b', 51, 18, 140, 'titanium-glb', 60,  55),
+  ('f0000000-0000-4000-8000-000000000004', '50000000-0000-4000-8000-000000000001', 'Atlas Vision',     'Horizon',        259, 10, 'sans_monture',  'unisexe', 'Métal',   'Argent',  '#c8c9cc', 53, 18, 145, 'titanium-glb', 150, 65),
+  ('f0000000-0000-4000-8000-000000000005', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Kasbah',         199, 12, 'browline',      'homme',   'Acétate', 'Noir',    '#1a1a1a', 54, 17, 145, 'black-glb',    95,  60),
+  ('f0000000-0000-4000-8000-000000000006', '50000000-0000-4000-8000-000000000001', 'Medina Optic',     'Jasmin',         229, 0,  'papillon',      'femme',   'Métal',   'Rose',    '#d1495b', 51, 18, 140, 'titanium-glb', 60,  55),
   ('f0000000-0000-4000-8000-000000000007', '50000000-0000-4000-8000-000000000001', 'Nordlys',          'Fjord',          379, 4,  'carree',        'unisexe', 'Titane',  'Bleu',    '#4a6fa5', 52, 19, 145, 'titanium-glb', 80,  50),
   -- Vision Sahel (Sousse)
-  ('f0000000-0000-4000-8000-000000000008', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Azur',           349, 7,  'rectangulaire', 'femme',   'Métal',   'Bleu',    '#4a6fa5', 52, 18, 140, 'titanium-glb', 190, 85),
-  ('f0000000-0000-4000-8000-000000000009', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Blanc',          279, 9,  'rectangulaire', 'femme',   'Métal',   'Écaille', '#6b3f2a', 48, 20, 140, 'titanium-glb', 130, 80),
+  ('f0000000-0000-4000-8000-000000000008', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Azur',           349, 7,  'ovale',         'femme',   'Métal',   'Bleu',    '#4a6fa5', 52, 18, 140, 'titanium-glb', 190, 85),
+  ('f0000000-0000-4000-8000-000000000009', '50000000-0000-4000-8000-000000000002', 'Sidi Bou Design',  'Blanc',          279, 9,  'ronde',         'femme',   'Métal',   'Écaille', '#6b3f2a', 48, 20, 140, 'titanium-glb', 130, 80),
   ('f0000000-0000-4000-8000-000000000010', '50000000-0000-4000-8000-000000000002', 'Atlas Vision',     'Pilote Classic', 399, 6,  'aviateur',      'unisexe', 'Métal',   'Argent',  '#c8c9cc', 58, 14, 140, 'aviator-glb',  260, 75),
-  ('f0000000-0000-4000-8000-000000000011', '50000000-0000-4000-8000-000000000002', 'Nordlys',          'Aurora',         429, 3,  'rectangulaire', 'homme',   'Acétate', 'Noir',    '#1a1a1a', 55, 17, 145, 'black-glb',    70,  60),
-  ('f0000000-0000-4000-8000-000000000012', '50000000-0000-4000-8000-000000000002', 'Medina Optic',     'Souk',           189, 15, 'rectangulaire', 'unisexe', 'Métal',   'Écaille', '#6b3f2a', 50, 20, 145, 'titanium-glb', 300, 90),
+  ('f0000000-0000-4000-8000-000000000011', '50000000-0000-4000-8000-000000000002', 'Nordlys',          'Aurora',         429, 3,  'oversize',      'homme',   'Acétate', 'Noir',    '#1a1a1a', 55, 17, 145, 'black-glb',    70,  60),
+  ('f0000000-0000-4000-8000-000000000012', '50000000-0000-4000-8000-000000000002', 'Medina Optic',     'Souk',           189, 15, 'geometrique',   'unisexe', 'Métal',   'Écaille', '#6b3f2a', 50, 20, 145, 'titanium-glb', 300, 90),
   ('f0000000-0000-4000-8000-000000000013', '50000000-0000-4000-8000-000000000002', 'Carthage Eyewear', 'Hannibal',       359, 5,  'carree',        'homme',   'Acétate', 'Noir',    '#1a1a1a', 53, 19, 145, 'black-glb',    110, 45),
   ('f0000000-0000-4000-8000-000000000014', '50000000-0000-4000-8000-000000000002', 'Kids Vision',      'Mini Flex',      129, 10, 'rectangulaire', 'enfant',  'Métal',   'Bleu',    '#4a6fa5', 44, 16, 125, 'titanium-glb', 40,  40),
   -- Optique Ribat (Monastir)
   ('f0000000-0000-4000-8000-000000000015', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Ribat',          239, 8,  'rectangulaire', 'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 53, 18, 145, 'black-glb',    120, 70),
-  ('f0000000-0000-4000-8000-000000000016', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Corniche',       269, 6,  'rectangulaire', 'femme',   'Métal',   'Doré',    '#c9a24b', 50, 19, 140, 'titanium-glb', 85,  65),
+  ('f0000000-0000-4000-8000-000000000016', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Corniche',       269, 6,  'ronde',         'femme',   'Métal',   'Doré',    '#c9a24b', 50, 19, 140, 'titanium-glb', 85,  65),
   ('f0000000-0000-4000-8000-000000000017', '50000000-0000-4000-8000-000000000003', 'Atlas Vision',     'Altitude',       469, 4,  'aviateur',      'homme',   'Titane',  'Gris',    '#53565c', 60, 14, 145, 'aviator-glb',  150, 60),
-  ('f0000000-0000-4000-8000-000000000018', '50000000-0000-4000-8000-000000000003', 'Nordlys',          'Polaris',        399, 5,  'rectangulaire', 'unisexe', 'Titane',  'Argent',  '#c8c9cc', 49, 21, 145, 'titanium-glb', 65,  50),
-  ('f0000000-0000-4000-8000-000000000019', '50000000-0000-4000-8000-000000000003', 'Sidi Bou Design',  'Médina Chic',    309, 7,  'rectangulaire', 'femme',   'Métal',   'Rouge',   '#d1495b', 54, 16, 140, 'titanium-glb', 55,  3),
+  ('f0000000-0000-4000-8000-000000000018', '50000000-0000-4000-8000-000000000003', 'Nordlys',          'Polaris',        399, 5,  'sans_monture',  'unisexe', 'Titane',  'Argent',  '#c8c9cc', 49, 21, 145, 'titanium-glb', 65,  50),
+  ('f0000000-0000-4000-8000-000000000019', '50000000-0000-4000-8000-000000000003', 'Sidi Bou Design',  'Médina Chic',    309, 7,  'papillon',      'femme',   'Métal',   'Rouge',   '#d1495b', 54, 16, 140, 'titanium-glb', 55,  3),
   ('f0000000-0000-4000-8000-000000000020', '50000000-0000-4000-8000-000000000003', 'Ribat Eyewear',    'Marina',         219, 9,  'wayfarer',      'unisexe', 'Acétate', 'Noir',    '#1a1a1a', 51, 19, 145, 'black-glb',    30,  2)
 ) as v(id, shop, brand, model, price, stock, shape, gender, material, color, hex, lens, bridge, temple, lib, views, age_days);
 
@@ -148,12 +148,14 @@ update public.frames f
 -- -----------------------------------------------------------------------------
 -- 4. Forme du visage (2 clients sur 4)
 -- -----------------------------------------------------------------------------
-insert into public.face_profiles (user_id, shape, confidence, measures, created_at) values
-  ('c0000000-0000-4000-8000-000000000001', 'ronde', 0.82,
-   '{"faceLength": 1.18, "foreheadWidth": 0.88, "cheekboneWidth": 1.0, "jawWidth": 0.86, "jawAngleDeg": 142, "frames": 30}',
+-- Profils issus du modèle IA : forme, confiance et probabilités (jamais de photo).
+-- client1 = cas de référence n° 1 de ml/optitry_recommender.py (rond à 80 %).
+insert into public.face_profiles (user_id, shape, confidence, probabilities, created_at) values
+  ('c0000000-0000-4000-8000-000000000001', 'ronde', 0.80,
+   '{"coeur": 0.03, "rectangulaire": 0.02, "ovale": 0.10, "ronde": 0.80, "carree": 0.05}',
    now() - interval '35 days'),
-  ('c0000000-0000-4000-8000-000000000002', 'carree', 0.76,
-   '{"faceLength": 1.22, "foreheadWidth": 0.93, "cheekboneWidth": 1.0, "jawWidth": 0.95, "jawAngleDeg": 124, "frames": 30}',
+  ('c0000000-0000-4000-8000-000000000002', 'carree', 0.72,
+   '{"coeur": 0.04, "rectangulaire": 0.08, "ovale": 0.12, "ronde": 0.04, "carree": 0.72}',
    now() - interval '28 days');
 
 -- -----------------------------------------------------------------------------

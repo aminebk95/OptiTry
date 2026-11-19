@@ -28,6 +28,10 @@ import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
 import isimm.ing1x.projetsem.feature.faceshape.data.SupabaseFaceProfileRepository
 import isimm.ing1x.projetsem.feature.faceshape.domain.FaceProfileRepository
+import isimm.ing1x.projetsem.feature.faceshape.data.ml.FaceShapeAnalyzer
+import isimm.ing1x.projetsem.feature.faceshape.data.ml.FaceShapeClassifier
+import isimm.ing1x.projetsem.feature.faceshape.domain.FaceShapeRecommender
+import isimm.ing1x.projetsem.feature.faceshape.domain.model.FaceShapeRules
 import isimm.ing1x.projetsem.feature.frames.data.SupabaseFrameRepository
 import isimm.ing1x.projetsem.feature.frames.domain.FrameRepository
 import isimm.ing1x.projetsem.feature.shop.data.SupabaseShopRepository
@@ -67,6 +71,15 @@ class AppContainer(context: Context) {
     val favoritesRepository: FavoritesRepository by lazy { SupabaseFavoritesRepository(supabase) }
 
     val faceProfileRepository: FaceProfileRepository by lazy { SupabaseFaceProfileRepository(supabase) }
+
+    /** Règles forme du visage -> monture (assets ml/face_shape_rules.json). */
+    val faceShapeRecommender: FaceShapeRecommender by lazy {
+        val text = appContext.assets.open("ml/face_shape_rules.json").bufferedReader().use { it.readText() }
+        FaceShapeRecommender(FaceShapeRules.parse(text))
+    }
+
+    /** Modèle TFLite chargé une seule fois pour toute l'application. */
+    val faceShapeAnalyzer: FaceShapeAnalyzer by lazy { FaceShapeAnalyzer(FaceShapeClassifier(appContext)) }
 
     /** Unique : le badge du panier est partagé par tous les écrans. */
     val cartRepository: CartRepository by lazy { SupabaseCartRepository(supabase) }

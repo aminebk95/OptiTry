@@ -76,6 +76,42 @@ val copyTryonAssets = tasks.register<CopyTryonAssetsTask>("copyTryonAssets") {
     distDir.set(tryonDir.dir("dist"))
 }
 
+// ---------------------------------------------------------------------------
+// Modèle de forme du visage (dossier ml/ à la racine, source de vérité) :
+// seuls le .tflite, labels.txt et les règles JSON sont copiés dans les
+// assets, sous ml/ (le script Python de référence n'est pas embarqué).
+// ---------------------------------------------------------------------------
+val mlDir: Directory = rootProject.layout.projectDirectory.dir("ml")
+
+abstract class CopyMlAssetsTask : DefaultTask() {
+    @get:InputFiles
+    abstract val sources: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(sources)
+            into(outputDir.dir("ml"))
+        }
+    }
+}
+
+val copyMlAssets = tasks.register<CopyMlAssetsTask>("copyMlAssets") {
+    group = "ml"
+    description = "Copie le modèle de forme du visage (ml/) dans les assets."
+    sources.from(
+        mlDir.file("faceshape.tflite"),
+        mlDir.file("labels.txt"),
+        mlDir.file("face_shape_rules.json"),
+    )
+}
+
 android {
     namespace = "isimm.ing1x.projetsem"
     compileSdk {
@@ -112,6 +148,11 @@ android {
         compose = true
         buildConfig = true
     }
+    // Le modèle est lu directement depuis l'APK (mappé en mémoire) : il ne
+    // doit pas être compressé.
+    androidResources {
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
@@ -145,6 +186,14 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.webkit)
 
+    // Forme du visage : inférence TFLite (LiteRT), détection de visage, caméra
+    implementation(libs.litert)
+    implementation(libs.mlkit.face.detection)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.exifinterface)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -156,5 +205,6 @@ dependencies {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyTryonAssets, CopyTryonAssetsTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyMlAssets, CopyMlAssetsTask::outputDir)
     }
 }

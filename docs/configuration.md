@@ -123,3 +123,44 @@ Par défaut, l'email de Supabase ne contient qu'un **lien**. Il faut y ajouter l
   aucun email.
 - Longueur du code : 6 chiffres par défaut (*Authentication → Providers → Email → Email
   OTP Length*) ; l'application accepte de 6 à 10 chiffres.
+
+## 4. Forme du visage par IA (« Trouver mes lunettes idéales »)
+
+Le selfie est analysé **sur le téléphone** (modèle `ml/faceshape.tflite`, ML Kit pour
+détecter le visage) : la photo n'est jamais envoyée. Seuls la forme, la confiance et les
+5 probabilités sont enregistrées dans `face_profiles` (RLS : chaque client ne lit et
+n'écrit que sa ligne).
+
+### 4.1 Migration Supabase (base déjà installée)
+
+Deux exécutions **séparées** dans **SQL Editor** (PostgreSQL interdit d'utiliser une
+nouvelle valeur d'enum dans la transaction qui l'ajoute). Les deux scripts sont
+relançables sans erreur.
+
+1. **New query** → coller `supabase/migration-faceshape-ml-1-enum.sql` → **Run**.
+   Résultat attendu : 11 lignes (`rectangulaire` … `sans_monture`).
+2. **New query** (nouvel onglet) → coller `supabase/migration-faceshape-ml-2.sql` → **Run**.
+   Résultats attendus :
+   - `lignes = 55`, `score_min = -2`, `score_max = 2` ;
+   - cas de référence : `wayfarer 1.800`, `carree 1.740`, `rectangulaire 1.730`… jusqu'à
+     `ronde -1.320`.
+3. (Facultatif) Vérifier tout le reste : exécuter `supabase/seed.sql` puis
+   `supabase/tests.sql` ; toutes les lignes doivent avoir `ok = true`.
+
+Nouvelle installation : `schema.sql`, `functions.sql`, `policies.sql`, `seed.sql`
+contiennent déjà tout (pas besoin des migrations).
+
+### 4.2 Modèle et règles
+
+`ml/` est la source : `faceshape.tflite`, `labels.txt`, `face_shape_rules.json` sont
+copiés dans l'APK à la compilation (tâche `copyMlAssets`, `.tflite` non compressé).
+Après une modification des règles JSON, régénérer aussi `face_frame_match` (étape 2
+ci-dessus, qui contient les mêmes scores) pour que le serveur calcule comme l'application.
+
+### 4.3 Tester
+
+- Tests unitaires (recommandation, recadrage) : `gradlew :app:testDebugUnitTest`.
+- Test d'inférence sur appareil / émulateur : `gradlew :app:connectedDebugAndroidTest`.
+- Émulateur : la caméra frontale virtuelle ne montre pas de vrai visage ; utiliser
+  **Importer depuis la galerie** avec une photo de face (glisser l'image sur l'émulateur
+  pour l'ajouter à la galerie).

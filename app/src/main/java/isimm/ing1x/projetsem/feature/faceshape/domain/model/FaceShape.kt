@@ -13,3 +13,6 @@ enum class FaceShape(val label: String, val adjective: String) {
     @SerialName("coeur") COEUR("Cœur", "en cœur"),
     @SerialName("diamant") DIAMANT("Diamant", "diamant"),
 }
+
+/** Valeur de l'enum côté base (« coeur », « rectangulaire »…). */
+val FaceShape.apiValue: String get() = name.lowercase()

@@ -105,6 +105,46 @@ select optitry_tests.assert_true((select count(*) from public.profiles) = 1,
 select optitry_tests.assert_true((select count(*) from public.face_profiles) = 1,
   'client1 : ne voit que SON profil de visage');
 
+-- Forme du visage (modèle IA) : RLS de face_profiles
+select optitry_tests.assert_true(
+  (select probabilities ->> 'ronde' from public.face_profiles) = '0.80',
+  'client1 : lit SES probabilités');
+select optitry_tests.assert_true(
+  not exists (select 1 from public.face_profiles where user_id <> auth.uid()),
+  'client1 : aucune ligne face_profiles d''un autre client');
+select optitry_tests.expect_error(
+  $q$ insert into public.face_profiles (user_id, shape, confidence)
+      values ('c0000000-0000-4000-8000-000000000003', 'ronde', 0.9) $q$,
+  '%row-level security%', 'client1 : ne peut pas écrire le profil de visage d''un autre');
+-- UPDATE silencieusement filtré par la RLS ; vérifié en fin de script.
+select optitry_tests.expect_ok(
+  $q$ update public.face_profiles set confidence = 0.5
+      where user_id = 'c0000000-0000-4000-8000-000000000002' $q$,
+  'client1 : UPDATE du profil de visage d''un autre (sans effet, cf. fin)');
+
+-- Mêmes scores et même ordre que FaceShapeRecommender / optitry_recommender.py
+-- (cas de référence du __main__ ; valeurs du script Python).
+select optitry_tests.assert_true(
+  (select array_agg(s.shape::text || '=' || public.face_frame_score(
+            '{"coeur": 0.03, "rectangulaire": 0.02, "ovale": 0.10, "ronde": 0.80, "carree": 0.05}', s.shape)
+          order by public.face_frame_score(
+            '{"coeur": 0.03, "rectangulaire": 0.02, "ovale": 0.10, "ronde": 0.80, "carree": 0.05}', s.shape) desc)
+     from unnest(array['wayfarer', 'ronde', 'rectangulaire', 'aviateur', 'papillon', 'sans_monture']::public.frame_shape[]) s(shape))
+  = array['wayfarer=1.800', 'rectangulaire=1.730', 'papillon=0.940', 'aviateur=0.330', 'sans_monture=-0.630', 'ronde=-1.320'],
+  'face_frame_score : cas 1 (rond 80 %) = script Python');
+select optitry_tests.assert_true(
+  (select array_agg(s.shape::text || '=' || public.face_frame_score(
+            '{"coeur": 0.05, "rectangulaire": 0.05, "ovale": 0.42, "ronde": 0.38, "carree": 0.10}', s.shape)
+          order by public.face_frame_score(
+            '{"coeur": 0.05, "rectangulaire": 0.05, "ovale": 0.42, "ronde": 0.38, "carree": 0.10}', s.shape) desc)
+     from unnest(array['wayfarer', 'ronde', 'rectangulaire', 'aviateur', 'papillon', 'sans_monture']::public.frame_shape[]) s(shape))
+  = array['wayfarer=1.600', 'rectangulaire=1.450', 'aviateur=1.090', 'papillon=0.900', 'sans_monture=0.140', 'ronde=0.010'],
+  'face_frame_score : cas 2 (ovale / rond) = script Python');
+select optitry_tests.assert_true(
+  (select count(*) from public.face_frame_match) = 55
+    and (select count(*) from public.face_frame_match where weight < 0) > 0,
+  'face_frame_match : 5 × 11 scores bruts, négatifs compris');
+
 -- Rôle figé
 select optitry_tests.expect_error($q$ select public.choose_role('opticien') $q$,
   'ROLE_DEJA_DEFINI%', 'client1 : choose_role refusé (rôle déjà défini)');
@@ -310,4 +350,7 @@ select optitry_tests.assert_true(
 
 -- =============================================================================
 reset role;
+select optitry_tests.assert_true(
+  (select confidence from public.face_profiles where user_id = 'c0000000-0000-4000-8000-000000000002') = 0.72::real,
+  'face_profiles : le profil de client2 n''a pas été modifié par client1');
 select n, test, ok, detail from optitry_tests.results order by ok, n;

@@ -47,6 +47,8 @@ enum class SortOption(val label: String) {
     PRICE_DESC("Prix décroissant"),
     RATING("Mieux notés"),
     POPULAR("Plus vendus"),
+    /** Selon la forme du visage enregistrée (FaceShapeRecommender) ; demande une analyse. */
+    RECOMMENDED("Recommandé pour vous"),
 }
 
 /** Critères de recherche du catalogue. */

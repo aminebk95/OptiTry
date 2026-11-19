@@ -45,6 +45,10 @@ fun FrameShapeIllustration(
             FrameShape.AVIATEUR -> lensW * 0.85f
             FrameShape.PAPILLON -> lensW * 0.7f
             FrameShape.WAYFARER -> lensW * 0.7f
+            FrameShape.BROWLINE -> lensW * 0.7f
+            FrameShape.GEOMETRIQUE -> lensW * 0.8f
+            FrameShape.OVERSIZE -> lensW * 0.95f
+            FrameShape.SANS_MONTURE -> lensW * 0.65f
         }
         val gap = size.width * 0.1f
         val top = (size.height - lensH) / 2f
@@ -71,7 +75,30 @@ private fun DrawScope.drawLens(shape: FrameShape, r: Rect, mirrored: Boolean, co
         FrameShape.WAYFARER -> drawPath(trapezoid(r, topWider = true), color, style = stroke)
         FrameShape.AVIATEUR -> drawPath(teardrop(r, mirrored), color, style = stroke)
         FrameShape.PAPILLON -> drawPath(catEye(r, mirrored), color, style = stroke)
+        FrameShape.OVERSIZE ->
+            drawRoundRect(color, r.topLeft, r.size, CornerRadius(r.width * 0.3f), style = stroke)
+        // Browline : sourcil épais en haut, cercle fin dessous.
+        FrameShape.BROWLINE -> {
+            drawOval(color.copy(alpha = 0.5f), r.topLeft, r.size, style = Stroke(stroke.width * 0.5f))
+            drawLine(color, r.topLeft, Offset(r.right, r.top), stroke.width * 1.8f, StrokeCap.Round)
+        }
+        FrameShape.GEOMETRIQUE -> drawPath(hexagon(r), color, style = stroke)
+        // Sans monture : verre seul, trait fin et léger.
+        FrameShape.SANS_MONTURE ->
+            drawRoundRect(color.copy(alpha = 0.45f), r.topLeft, r.size, CornerRadius(r.width * 0.25f), style = Stroke(stroke.width * 0.5f))
     }
+}
+
+/** Hexagone (monture géométrique). */
+private fun hexagon(r: Rect): Path = Path().apply {
+    val q = r.width * 0.25f
+    moveTo(r.left + q, r.top)
+    lineTo(r.right - q, r.top)
+    lineTo(r.right, r.center.y)
+    lineTo(r.right - q, r.bottom)
+    lineTo(r.left + q, r.bottom)
+    lineTo(r.left, r.center.y)
+    close()
 }
 
 /** Haut plus large que le bas, coins arrondis (wayfarer). */

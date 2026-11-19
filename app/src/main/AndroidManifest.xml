@@ -3,7 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Essayage virtuel (caméra frontale), demandée au moment de l'essayage -->
+    <!-- Caméra frontale : essayage virtuel et forme du visage (selfie analysé sur
+         l'appareil, jamais envoyé), demandée à l'ouverture de ces écrans -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Enregistrement des photos d'essayage dans la galerie : seulement Android 8-9 -->
     <uses-permission

@@ -1,0 +1,138 @@
+{
+  "face_shapes": [
+    "Heart",
+    "Oblong",
+    "Oval",
+    "Round",
+    "Square"
+  ],
+  "frame_shapes": [
+    "rectangle",
+    "square",
+    "round",
+    "oval",
+    "cat_eye",
+    "aviator",
+    "browline",
+    "wayfarer",
+    "geometric",
+    "oversized",
+    "rimless"
+  ],
+  "rules": {
+    "Round": {
+      "fr": "Rond",
+      "description": "Largeur et longueur proches, joues pleines, mâchoire douce.",
+      "goal": "Structurer et allonger le visage avec des lignes droites.",
+      "scores": {
+        "rectangle": 2,
+        "square": 2,
+        "geometric": 2,
+        "wayfarer": 2,
+        "browline": 1,
+        "cat_eye": 1,
+        "aviator": 0,
+        "oversized": 0,
+        "oval": -1,
+        "rimless": -1,
+        "round": -2
+      },
+      "tips": [
+        "Monture plus large que haute",
+        "Branches fixées haut pour allonger le visage",
+        "Éviter les petites montures rondes qui accentuent la rondeur"
+      ]
+    },
+    "Square": {
+      "fr": "Carré",
+      "description": "Front large, mâchoire marquée et anguleuse, largeur ≈ longueur.",
+      "goal": "Adoucir les angles avec des courbes.",
+      "scores": {
+        "round": 2,
+        "oval": 2,
+        "cat_eye": 2,
+        "aviator": 1,
+        "rimless": 1,
+        "browline": 0,
+        "oversized": 0,
+        "wayfarer": -1,
+        "geometric": -2,
+        "rectangle": -2,
+        "square": -2
+      },
+      "tips": [
+        "Préférer les montures fines ou semi-cerclées",
+        "Monture légèrement plus large que les pommettes",
+        "Éviter les formes très anguleuses qui durcissent les traits"
+      ]
+    },
+    "Oval": {
+      "fr": "Ovale",
+      "description": "Visage plus long que large, pommettes légèrement saillantes, menton arrondi.",
+      "goal": "Conserver l'équilibre naturel : presque toutes les formes conviennent.",
+      "scores": {
+        "rectangle": 2,
+        "square": 2,
+        "wayfarer": 2,
+        "aviator": 2,
+        "geometric": 1,
+        "cat_eye": 1,
+        "browline": 1,
+        "round": 1,
+        "oval": 1,
+        "rimless": 1,
+        "oversized": 0
+      },
+      "tips": [
+        "Choisir une monture aussi large que la partie la plus large du visage",
+        "Éviter les montures trop grandes qui cassent les proportions"
+      ]
+    },
+    "Heart": {
+      "fr": "Cœur",
+      "description": "Front et pommettes larges, menton fin et pointu.",
+      "goal": "Réduire la largeur du haut du visage et équilibrer le bas.",
+      "scores": {
+        "aviator": 2,
+        "round": 2,
+        "oval": 2,
+        "rimless": 2,
+        "wayfarer": 1,
+        "rectangle": 1,
+        "square": 0,
+        "oversized": -1,
+        "geometric": -1,
+        "browline": -2,
+        "cat_eye": -2
+      },
+      "tips": [
+        "Montures plus larges en bas qu'en haut",
+        "Couleurs claires ou montures fines",
+        "Éviter les montures chargées en haut (browline, cat-eye, décorations)"
+      ]
+    },
+    "Oblong": {
+      "fr": "Allongé",
+      "description": "Visage nettement plus long que large, front, pommettes et mâchoire de largeurs proches.",
+      "goal": "Raccourcir visuellement le visage et ajouter de la largeur.",
+      "scores": {
+        "oversized": 2,
+        "square": 2,
+        "browline": 2,
+        "aviator": 1,
+        "wayfarer": 1,
+        "round": 1,
+        "geometric": 1,
+        "rectangle": 0,
+        "cat_eye": 0,
+        "oval": -1,
+        "rimless": -2
+      },
+      "tips": [
+        "Montures hautes (verres profonds) et larges",
+        "Branches épaisses ou décorées pour élargir",
+        "Éviter les petites montures étroites et le sans-monture"
+      ]
+    }
+  }
+}

@@ -544,11 +544,37 @@ as $$
   end;
 $$;
 
+-- Score d'une forme de monture pour un visage, IDENTIQUE à
+-- FaceShapeRecommender.frameScores (app) et à ml/optitry_recommender.py :
+--   score = Σ_forme (p[forme] / Σ p) × face_frame_match.weight (absent = 0),
+--   arrondi à 3 décimales, de -2 (à éviter) à 2 (idéal).
+-- p_probs : {"coeur": 0.03, "rectangulaire": 0.02, "ovale": 0.10, ...}
+-- (clés = valeurs de l'enum face_shape ; les autres clés sont ignorées).
+create or replace function public.face_frame_score(p_probs jsonb, p_frame_shape public.frame_shape)
+returns numeric
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with probs as (
+    select e.key, e.value::numeric as p
+      from jsonb_each_text(coalesce(p_probs, '{}'::jsonb)) e
+     where e.key in ('coeur', 'rectangulaire', 'ovale', 'ronde', 'carree')
+  ),
+  total as (select sum(p) as t from probs)
+  select coalesce(round(sum(pr.p / nullif((select t from total), 0) * coalesce(m.weight, 0)::numeric), 3), 0)
+    from probs pr
+    left join public.face_frame_match m
+      on m.face_shape::text = pr.key and m.frame_shape = p_frame_shape;
+$$;
+
 -- Recommandations personnalisées, calculées côté serveur et explicables.
 --
 -- score = (wF·forme + wP·préférences + wQ·qualité) / (wF + wP + wQ)
---   forme        : poids de face_frame_match (1 idéale, 0.5 convient, 0 sinon)
---                  wF = 0.45 si le client a une forme de visage, sinon 0
+--   forme        : face_frame_score (de -2 à 2, probabilités du modèle ; à
+--                  défaut 100 % sur la forme enregistrée), ramené à 0..1 par
+--                  (s + 2) / 4 ; wF = 0.45 si le client a une forme, sinon 0
 --   préférences  : 0.4·marque + 0.3·couleur + 0.3·prix, d'après ses favoris et
 --                  achats ; wP = 0.30 s'il en a, sinon 0
 --   qualité      : 0.7·note bayésienne normalisée + 0.3·popularité ; wQ = 0.25
@@ -589,7 +615,9 @@ set search_path = ''
 as $$
 with
 face as (
-  select fp.shape from public.face_profiles fp where fp.user_id = p_user_id
+  select fp.shape,
+         coalesce(fp.probabilities, jsonb_build_object(fp.shape::text, 1)) as probs
+    from public.face_profiles fp where fp.user_id = p_user_id
 ),
 bought as (
   select oi.frame_id
@@ -620,8 +648,7 @@ max_pop as (
 ),
 candidates as (
   select f.*,
-    coalesce((select ffm.weight from public.face_frame_match ffm, face
-               where ffm.face_shape = face.shape and ffm.frame_shape = f.shape), 0)::numeric as s_face,
+    coalesce((select public.face_frame_score(face.probs, f.shape) from face), 0) as s_face,
     (select count(*) from liked l where l.brand = f.brand)::numeric
       / greatest((select n from liked_stats), 1) as brand_share,
     (select count(*) from liked l where l.color <> '' and l.color = f.color)::numeric
@@ -637,6 +664,7 @@ candidates as (
 ),
 scored as (
   select c.*,
+    (c.s_face + 2) / 4 as s_face_norm,
     (0.4 * least(c.brand_share * 2, 1) + 0.3 * least(c.color_share * 2, 1) + 0.3 * c.price_fit) as s_pref,
     (0.7 * (c.bayes - 1) / 4 + 0.3 * c.pop) as s_quality,
     case when exists (select 1 from face) then 0.45 else 0 end as w_face,
@@ -645,14 +673,14 @@ scored as (
 )
 select s.id, s.shop_id, s.brand, s.model, s.price, s.shape, s.color, s.thumbnail_path,
        s.rating_avg, s.rating_count,
-       round((s.w_face * s.s_face + s.w_pref * s.s_pref + 0.25 * s.s_quality)
+       round((s.w_face * s.s_face_norm + s.w_pref * s.s_pref + 0.25 * s.s_quality)
              / (s.w_face + s.w_pref + 0.25), 4) as score,
        round(s.s_face, 4), round(s.s_pref, 4), round(s.s_quality, 4),
        coalesce(nullif(array_remove(array[
-         case when s.w_face > 0 and s.s_face >= 1
+         case when s.w_face > 0 and s.s_face >= 1.5
               then 'Idéale pour votre visage ' || public.face_shape_label((select shape from face))
-              when s.w_face > 0 and s.s_face >= 0.5
-              then 'Convient à votre visage ' || public.face_shape_label((select shape from face)) end,
+              when s.w_face > 0 and s.s_face >= 1
+              then 'Recommandée pour votre visage ' || public.face_shape_label((select shape from face)) end,
          case when s.w_pref > 0 and s.brand_share > 0
               then 'Dans le style de vos favoris (' || s.brand || ')'
               when s.w_pref > 0 and s.color_share > 0

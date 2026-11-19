@@ -19,6 +19,7 @@ import isimm.ing1x.projetsem.feature.catalog.domain.model.FilterOptions
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
 import isimm.ing1x.projetsem.feature.catalog.domain.model.SortOption
 import isimm.ing1x.projetsem.feature.faceshape.domain.FaceProfileRepository
+import isimm.ing1x.projetsem.feature.faceshape.domain.FaceShapeRecommender
 import isimm.ing1x.projetsem.feature.faceshape.domain.model.FaceShape
 import isimm.ing1x.projetsem.feature.frames.domain.model.FrameShape
 import kotlinx.coroutines.FlowPreview
@@ -40,6 +41,8 @@ data class CatalogUiState(
     /** Forme du visage du client (null : pas encore analysée). */
     val faceShape: FaceShape? = null,
     val faceFrameShapes: Set<FrameShape>? = null,
+    /** Probabilités du modèle (profil) : tri « Recommandé pour vous ». */
+    val faceProbabilities: Map<String, Double>? = null,
     val message: String? = null,
 )
 
@@ -48,16 +51,19 @@ class CatalogViewModel(
     initialShopId: String?,
     initialFaceMatch: Boolean,
     initialShape: FrameShape?,
+    initialSort: SortOption?,
     private val authRepository: AuthRepository,
     private val catalogRepository: CatalogRepository,
     private val favoritesRepository: FavoritesRepository,
     private val faceProfileRepository: FaceProfileRepository,
+    private val recommender: FaceShapeRecommender,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CatalogUiState(filters = CatalogFilters(
         shopId = initialShopId,
         faceMatchOnly = initialFaceMatch,
         shapes = setOfNotNull(initialShape),
+        sort = initialSort ?: SortOption.NEWEST,
     )))
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
 
@@ -77,7 +83,12 @@ class CatalogViewModel(
 
     private suspend fun search(f: CatalogFilters) {
         _uiState.update { it.copy(isLoading = true, error = null) }
-        runCatchingCancellable { catalogRepository.search(f, _uiState.value.faceFrameShapes) }
+        runCatchingCancellable {
+            val list = catalogRepository.search(f, _uiState.value.faceFrameShapes)
+            val probs = _uiState.value.faceProbabilities
+            // Même calcul et même ordre que le résultat de l'analyse.
+            if (f.sort == SortOption.RECOMMENDED && probs != null) recommender.sortForCatalog(list, probs) { it.shape } else list
+        }
             .onSuccess { list -> _uiState.update { it.copy(isLoading = false, results = list) } }
             .onFailure { e -> _uiState.update { it.copy(isLoading = false, error = AppError.message(e)) } }
     }
@@ -90,11 +101,15 @@ class CatalogViewModel(
         viewModelScope.launch {
             runCatchingCancellable {
                 val userId = authRepository.currentUserId() ?: return@runCatchingCancellable
-                val face = faceProfileRepository.myFaceShape(userId) ?: return@runCatchingCancellable
-                val shapes = faceProfileRepository.suitableFrameShapes(face)
-                _uiState.update { it.copy(faceShape = face, faceFrameShapes = shapes) }
-                // Filtre « mon visage » demandé dès l'ouverture : relancer avec les formes connues.
-                if (_uiState.value.filters.faceMatchOnly) retry()
+                val profile = faceProfileRepository.myFaceProfile(userId) ?: return@runCatchingCancellable
+                val probs = profile.effectiveProbabilities
+                // « Mon visage » = formes conseillées (score ≥ 1), comme le résultat de l'analyse.
+                val shapes = probs?.let { recommender.analyze(it).recommendedShapes.toSet() }
+                    ?: faceProfileRepository.suitableFrameShapes(profile.shape)
+                _uiState.update { it.copy(faceShape = profile.shape, faceFrameShapes = shapes, faceProbabilities = probs) }
+                // Filtre ou tri « visage » demandé dès l'ouverture : relancer avec le profil connu.
+                val f = _uiState.value.filters
+                if (f.faceMatchOnly || f.sort == SortOption.RECOMMENDED) retry()
             }
         }
     }
@@ -106,12 +121,18 @@ class CatalogViewModel(
 
     fun onQueryChange(query: String) = setFilters(_uiState.value.filters.copy(query = query))
 
-    fun onSortChange(sort: SortOption) = setFilters(_uiState.value.filters.copy(sort = sort))
+    fun onSortChange(sort: SortOption) {
+        if (sort == SortOption.RECOMMENDED && _uiState.value.faceProbabilities == null) {
+            _uiState.update { it.copy(message = "Trouvez d'abord vos lunettes idéales (accueil) pour ce tri.") }
+            return
+        }
+        setFilters(_uiState.value.filters.copy(sort = sort))
+    }
 
     fun toggleFaceMatch() {
         val state = _uiState.value
         if (state.faceShape == null) {
-            _uiState.update { it.copy(message = "Analysez d'abord votre visage (accueil) pour utiliser ce filtre.") }
+            _uiState.update { it.copy(message = "Trouvez d'abord vos lunettes idéales (accueil) pour utiliser ce filtre.") }
             return
         }
         setFilters(state.filters.copy(faceMatchOnly = !state.filters.faceMatchOnly))
@@ -139,7 +160,10 @@ class CatalogViewModel(
                     route.shopId,
                     route.faceMatch,
                     FrameShape.entries.firstOrNull { it.name == route.shape },
-                    c.authRepository, c.catalogRepository, c.favoritesRepository, c.faceProfileRepository)
+                    SortOption.entries.firstOrNull { it.name == route.sort },
+                    c.authRepository, c.catalogRepository, c.favoritesRepository, c.faceProfileRepository,
+                    c.faceShapeRecommender,
+                )
             }
         }
     }

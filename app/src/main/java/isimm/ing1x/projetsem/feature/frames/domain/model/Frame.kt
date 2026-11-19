@@ -3,20 +3,32 @@ package isimm.ing1x.projetsem.feature.frames.domain.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Forme de monture (enum Postgres frame_shape). */
+/**
+ * Forme de monture (enum Postgres frame_shape).
+ *
+ * [ruleKey] : clé de la forme dans ml/face_shape_rules.json (règles de
+ * recommandation selon la forme du visage). Les valeurs en base restent en
+ * français ; « papillon » correspond à « cat_eye ».
+ */
 @Serializable
-enum class FrameShape(val label: String) {
-    @SerialName("rectangulaire") RECTANGULAIRE("Rectangulaire"),
-    @SerialName("carree") CARREE("Carrée"),
-    @SerialName("ronde") RONDE("Ronde"),
-    @SerialName("ovale") OVALE("Ovale"),
-    @SerialName("aviateur") AVIATEUR("Aviateur"),
-    @SerialName("papillon") PAPILLON("Papillon (cat-eye)"),
-    @SerialName("wayfarer") WAYFARER("Wayfarer"),
-}
+enum class FrameShape(val label: String, val apiValue: String, val ruleKey: String) {
+    @SerialName("rectangulaire") RECTANGULAIRE("Rectangulaire", "rectangulaire", "rectangle"),
+    @SerialName("carree") CARREE("Carrée", "carree", "square"),
+    @SerialName("ronde") RONDE("Ronde", "ronde", "round"),
+    @SerialName("ovale") OVALE("Ovale", "ovale", "oval"),
+    @SerialName("aviateur") AVIATEUR("Aviateur", "aviateur", "aviator"),
+    @SerialName("papillon") PAPILLON("Œil de chat", "papillon", "cat_eye"),
+    @SerialName("wayfarer") WAYFARER("Wayfarer", "wayfarer", "wayfarer"),
+    @SerialName("browline") BROWLINE("Browline", "browline", "browline"),
+    @SerialName("geometrique") GEOMETRIQUE("Géométrique", "geometrique", "geometric"),
+    @SerialName("oversize") OVERSIZE("Oversize", "oversize", "oversized"),
+    @SerialName("sans_monture") SANS_MONTURE("Sans monture", "sans_monture", "rimless");
 
-/** Valeur de l'enum côté base (« carree », « wayfarer »…). */
-val FrameShape.apiValue: String get() = name.lowercase()
+    companion object {
+        /** Forme correspondant à une clé des règles (« cat_eye » -> PAPILLON), ou null. */
+        fun fromRuleKey(key: String): FrameShape? = entries.firstOrNull { it.ruleKey == key }
+    }
+}
 
 /**
  * Forme procédurale du module web tryon (wayfarer / round / aviator) la plus
@@ -24,7 +36,7 @@ val FrameShape.apiValue: String get() = name.lowercase()
  */
 val FrameShape.tryonShape: String
     get() = when (this) {
-        FrameShape.RONDE, FrameShape.OVALE -> "round"
+        FrameShape.RONDE, FrameShape.OVALE, FrameShape.SANS_MONTURE -> "round"
         FrameShape.AVIATEUR -> "aviator"
         else -> "wayfarer"
     }

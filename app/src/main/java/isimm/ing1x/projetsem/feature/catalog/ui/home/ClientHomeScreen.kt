@@ -396,10 +396,10 @@ private fun FaceShapeCard(faceShape: FaceShape?, onAnalyze: () -> Unit, modifier
             Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(56.dp))
         }
         Spacer(Modifier.height(12.dp))
-        WhitePill(if (faceShape == null) "Quelques secondes avec la caméra" else "Vos recommandations en tiennent compte")
+        WhitePill(if (faceShape == null) "Un selfie suffit · estimation par IA" else "Vos recommandations en tiennent compte")
         Spacer(Modifier.height(20.dp))
         if (faceShape == null) {
-            WhiteButton("Analyser mon visage", onClick = onAnalyze)
+            WhiteButton("Trouver mes lunettes idéales", onClick = onAnalyze)
         } else {
             // Déjà analysé : action secondaire, en contour blanc.
             OutlinedButton(

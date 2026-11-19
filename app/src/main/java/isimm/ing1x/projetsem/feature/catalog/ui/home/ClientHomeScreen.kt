@@ -396,22 +396,13 @@ private fun FaceShapeCard(faceShape: FaceShape?, onAnalyze: () -> Unit, modifier
             Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(56.dp))
         }
         Spacer(Modifier.height(12.dp))
-        WhitePill(if (faceShape == null) "Un selfie suffit · estimation par IA" else "Vos recommandations en tiennent compte")
+        WhitePill(if (faceShape == null) "Un selfie suffit · estimation par IA" else "Mémorisée · plus besoin de refaire l'analyse")
         Spacer(Modifier.height(20.dp))
-        if (faceShape == null) {
-            WhiteButton("Trouver mes lunettes idéales", onClick = onAnalyze)
-        } else {
-            // Déjà analysé : action secondaire, en contour blanc.
-            OutlinedButton(
-                onClick = onAnalyze,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Icon(Icons.Outlined.Face, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Refaire l'analyse")
-            }
-        }
+        // Forme mémorisée : on va droit aux recommandations (sans caméra) ;
+        // « Refaire l'analyse » est proposé sur l'écran de résultat.
+        WhiteButton(
+            if (faceShape == null) "Trouver mes lunettes idéales" else "Voir mes lunettes idéales",
+            onClick = onAnalyze,
+        )
     }
 }

@@ -90,16 +90,20 @@ fun FaceShapeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val favorites by viewModel.favoriteIds.collectAsStateWithLifecycle()
-    val camera = rememberCameraPermission()
     val darkTheme = isSystemInDarkTheme()
 
     // Caméra : fond noir, icônes blanches ; résultat : icônes selon le thème.
     // En quittant l'écran, retour aux icônes de l'application.
     val analysis = state.analysis
     val showResult = state.step == FaceShapeStep.RESULT && analysis != null
-    ScreenStatusBarIcons(darkIcons = showResult && !darkTheme)
+    val loading = state.step == FaceShapeStep.LOADING
+    ScreenStatusBarIcons(darkIcons = (showResult || loading) && !darkTheme)
 
-    if (showResult && analysis != null) {
+    if (loading) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else if (showResult && analysis != null) {
         ResultContent(
             state = state,
             analysis = analysis,
@@ -114,6 +118,8 @@ fun FaceShapeScreen(
             onMessageShown = viewModel::messageShown,
         )
     } else {
+        // Permission caméra demandée seulement quand on prend vraiment une photo.
+        val camera = rememberCameraPermission()
         FaceCaptureContent(
             state = state,
             camera = camera,
@@ -164,7 +170,7 @@ private fun ResultContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            full { SummaryCard(analysis, onRestart) }
+            full { SummaryCard(analysis, fromSavedProfile = state.fromSavedProfile, onRestart = onRestart) }
             full { ProbabilitiesCard(state.probabilities, analysis) }
             full { AdviceCard(analysis) }
             full { FrameShapesCard(analysis) }
@@ -249,9 +255,9 @@ private fun percent(p: Double) = "${(p * 100).roundToInt()} %"
 
 /** Carte marine : la forme trouvée (ou « entre X et Y »), le résumé, la mention IA. */
 @Composable
-private fun SummaryCard(analysis: FaceShapeAnalysis, onRestart: () -> Unit) {
+private fun SummaryCard(analysis: FaceShapeAnalysis, fromSavedProfile: Boolean, onRestart: () -> Unit) {
     BrandCard {
-        Text("Forme du visage", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(if (fromSavedProfile) "Votre forme de visage enregistrée" else "Forme du visage", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         Spacer(Modifier.height(4.dp))
         Text(
             if (analysis.isMixed && analysis.secondaryShape != null) {
@@ -265,9 +271,9 @@ private fun SummaryCard(analysis: FaceShapeAnalysis, onRestart: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(analysis.summary, style = MaterialTheme.typography.bodyLarge, color = Color.White)
         Spacer(Modifier.height(12.dp))
-        WhitePill("Estimation indicative basée sur l'IA")
+        WhitePill(if (fromSavedProfile) "Mémorisée dans votre profil · estimation IA" else "Estimation indicative basée sur l'IA")
         Spacer(Modifier.height(20.dp))
-        WhiteButton("Refaire l'analyse", onClick = onRestart)
+        WhiteButton(if (fromSavedProfile) "Refaire l'analyse (nouveau selfie)" else "Refaire l'analyse", onClick = onRestart)
     }
 }
 

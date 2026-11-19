@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import isimm.ing1x.projetsem.core.di.appContainer
 import isimm.ing1x.projetsem.core.util.AppError
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
+import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.FavoritesRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.model.CatalogFilters
@@ -28,7 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class FaceShapeStep { CAPTURE, ANALYZING, RESULT }
+/** LOADING : lecture de l'analyse enregistrée (pas encore de caméra). */
+enum class FaceShapeStep { LOADING, CAPTURE, ANALYZING, RESULT }
 
 data class FaceShapeUiState(
     val step: FaceShapeStep = FaceShapeStep.CAPTURE,
@@ -44,6 +46,8 @@ data class FaceShapeUiState(
     val framesLoading: Boolean = false,
     val framesError: String? = null,
     val showDiscouraged: Boolean = false,
+    /** Résultat relu dans le profil (analyse précédente), pas une nouvelle photo. */
+    val fromSavedProfile: Boolean = false,
     val message: String? = null,
 ) {
     val visibleFrames: List<RankedItem<FrameCard>>
@@ -59,6 +63,7 @@ data class FaceShapeUiState(
  * profil pour le tri « Recommandé pour vous » du catalogue.
  */
 class FaceShapeViewModel(
+    private val authRepository: AuthRepository,
     private val analyzer: FaceShapeAnalyzer,
     private val recommender: FaceShapeRecommender,
     private val faceProfileRepository: FaceProfileRepository,
@@ -66,8 +71,30 @@ class FaceShapeViewModel(
     private val favoritesRepository: FavoritesRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(FaceShapeUiState())
+    private val _uiState = MutableStateFlow(FaceShapeUiState(step = FaceShapeStep.LOADING))
     val uiState: StateFlow<FaceShapeUiState> = _uiState.asStateFlow()
+
+    init {
+        loadSavedProfile()
+    }
+
+    /**
+     * Le client garde sa forme de visage : si une analyse est enregistrée dans
+     * son profil, on affiche directement ses recommandations, sans caméra.
+     */
+    private fun loadSavedProfile() {
+        viewModelScope.launch {
+            val probabilities = runCatchingCancellable {
+                val userId = authRepository.currentUserId() ?: return@runCatchingCancellable null
+                faceProfileRepository.myFaceProfile(userId)?.effectiveProbabilities
+            }.getOrNull()
+            if (probabilities != null) {
+                showResult(probabilities, save = false)
+            } else {
+                _uiState.update { it.copy(step = FaceShapeStep.CAPTURE) }
+            }
+        }
+    }
 
     val favoriteIds: StateFlow<Set<String>> = favoritesRepository.favoriteIds
 
@@ -102,11 +129,13 @@ class FaceShapeViewModel(
 
     fun onPhotoError(message: String) = _uiState.update { it.copy(step = FaceShapeStep.CAPTURE, captureError = message) }
 
-    private fun showResult(probabilities: Map<String, Double>) {
+    /** [save] : false pour un résultat relu dans le profil (déjà enregistré). */
+    private fun showResult(probabilities: Map<String, Double>, save: Boolean = true) {
         val analysis = recommender.analyze(probabilities)
         _uiState.update {
             it.copy(
                 step = FaceShapeStep.RESULT,
+                fromSavedProfile = !save,
                 analysis = analysis,
                 probabilities = probabilities
                     .mapNotNull { (k, v) -> ModelFaceShape.fromKey(k)?.let { shape -> shape to v } }
@@ -116,7 +145,7 @@ class FaceShapeViewModel(
             )
         }
         // Enregistrement dans le profil (tri « Recommandé pour vous » du catalogue).
-        viewModelScope.launch {
+        if (save) viewModelScope.launch {
             runCatchingCancellable {
                 faceProfileRepository.saveModelResult(analysis.mainShape.faceShape, analysis.confidence, probabilities)
             }.onFailure { e ->
@@ -136,8 +165,8 @@ class FaceShapeViewModel(
 
     fun toggleDiscouraged() = _uiState.update { it.copy(showDiscouraged = !it.showDiscouraged) }
 
-    /** Nouvelle analyse : retour à la caméra. */
-    fun restart() = _uiState.update { FaceShapeUiState() }
+    /** Nouvelle analyse : retour à la caméra (le nouveau résultat remplacera l'ancien). */
+    fun restart() = _uiState.update { FaceShapeUiState(step = FaceShapeStep.CAPTURE) }
 
     fun toggleFavorite(frameId: String) {
         viewModelScope.launch {
@@ -156,7 +185,7 @@ class FaceShapeViewModel(
             initializer {
                 val c = appContainer()
                 FaceShapeViewModel(
-                    c.faceShapeAnalyzer, c.faceShapeRecommender, c.faceProfileRepository,
+                    c.authRepository, c.faceShapeAnalyzer, c.faceShapeRecommender, c.faceProfileRepository,
                     c.catalogRepository, c.favoritesRepository,
                 )
             }

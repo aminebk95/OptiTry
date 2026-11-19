@@ -90,6 +90,18 @@ class SupabaseFaceProfileRepository(private val supabase: SupabaseClient) : Face
         matches(face).filter { it.weight >= 1.5 }.map { it.frameShape }.toSet()
 
     override suspend fun saveModelResult(shape: FaceShape, confidence: Double, probabilities: Map<String, Double>) {
+        try {
+            upsertModelResult(shape, confidence, probabilities)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Base pas encore migrée (colonne probabilities absente) : on mémorise
+            // au moins la forme et la confiance (sans les probabilités).
+            save(shape, confidence, JsonObject(emptyMap()))
+        }
+    }
+
+    private suspend fun upsertModelResult(shape: FaceShape, confidence: Double, probabilities: Map<String, Double>) {
         supabase.from(TABLE).upsert(
             ModelResultUpsertDto(
                 shape = shape,

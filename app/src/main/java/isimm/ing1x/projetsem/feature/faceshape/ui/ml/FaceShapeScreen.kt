@@ -170,8 +170,26 @@ private fun ResultContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            full { SummaryCard(analysis, fromSavedProfile = state.fromSavedProfile, onRestart = onRestart) }
-            full { ProbabilitiesCard(state.probabilities, analysis) }
+            full {
+                SummaryCard(
+                    analysis,
+                    fromSavedProfile = state.fromSavedProfile,
+                    confidenceOnly = state.savedConfidenceOnly,
+                    onRestart = onRestart,
+                )
+            }
+            if (state.savedConfidenceOnly == null) {
+                full { ProbabilitiesCard(state.probabilities, analysis) }
+            } else {
+                full {
+                    Text(
+                        "Le détail des 5 pourcentages n'a pas été enregistré pour cette analyse. " +
+                            "Il le sera après la mise à jour du serveur, à votre prochaine analyse.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             full { AdviceCard(analysis) }
             full { FrameShapesCard(analysis) }
             full {
@@ -255,7 +273,12 @@ private fun percent(p: Double) = "${(p * 100).roundToInt()} %"
 
 /** Carte marine : la forme trouvée (ou « entre X et Y »), le résumé, la mention IA. */
 @Composable
-private fun SummaryCard(analysis: FaceShapeAnalysis, fromSavedProfile: Boolean, onRestart: () -> Unit) {
+private fun SummaryCard(
+    analysis: FaceShapeAnalysis,
+    fromSavedProfile: Boolean,
+    confidenceOnly: Double?,
+    onRestart: () -> Unit,
+) {
     BrandCard {
         Text(if (fromSavedProfile) "Votre forme de visage enregistrée" else "Forme du visage", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
         Spacer(Modifier.height(4.dp))
@@ -269,7 +292,13 @@ private fun SummaryCard(analysis: FaceShapeAnalysis, fromSavedProfile: Boolean, 
             color = Color.White,
         )
         Spacer(Modifier.height(8.dp))
-        Text(analysis.summary, style = MaterialTheme.typography.bodyLarge, color = Color.White)
+        Text(
+            // Sans les probabilités, la vraie confiance enregistrée (pas un 100 % reconstruit).
+            confidenceOnly?.let { "Votre visage est de forme ${analysis.mainShape.adjective} (${percent(it)} de confiance)." }
+                ?: analysis.summary,
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color.White,
+        )
         Spacer(Modifier.height(12.dp))
         WhitePill(if (fromSavedProfile) "Mémorisée dans votre profil · estimation IA" else "Estimation indicative basée sur l'IA")
         Spacer(Modifier.height(20.dp))

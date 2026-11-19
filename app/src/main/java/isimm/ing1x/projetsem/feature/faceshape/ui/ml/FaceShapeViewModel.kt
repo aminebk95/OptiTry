@@ -48,6 +48,12 @@ data class FaceShapeUiState(
     val showDiscouraged: Boolean = false,
     /** Résultat relu dans le profil (analyse précédente), pas une nouvelle photo. */
     val fromSavedProfile: Boolean = false,
+    /**
+     * Profil enregistré SANS les probabilités (base pas encore migrée) : seule
+     * la confiance de la forme principale est connue ; on l'affiche telle
+     * quelle au lieu d'un « 100 % » reconstruit.
+     */
+    val savedConfidenceOnly: Double? = null,
     val message: String? = null,
 ) {
     val visibleFrames: List<RankedItem<FrameCard>>
@@ -84,12 +90,16 @@ class FaceShapeViewModel(
      */
     private fun loadSavedProfile() {
         viewModelScope.launch {
-            val probabilities = runCatchingCancellable {
+            val profile = runCatchingCancellable {
                 val userId = authRepository.currentUserId() ?: return@runCatchingCancellable null
-                faceProfileRepository.myFaceProfile(userId)?.effectiveProbabilities
+                faceProfileRepository.myFaceProfile(userId)
             }.getOrNull()
-            if (probabilities != null) {
+            val probabilities = profile?.effectiveProbabilities
+            if (profile != null && probabilities != null) {
                 showResult(probabilities, save = false)
+                if (profile.probabilities == null) {
+                    _uiState.update { it.copy(savedConfidenceOnly = profile.confidence) }
+                }
             } else {
                 _uiState.update { it.copy(step = FaceShapeStep.CAPTURE) }
             }

@@ -275,6 +275,12 @@ select optitry_tests.assert_true(
 select optitry_tests.expect_error(
   $q$ select public.place_order('LIVRAISON', '', 'A_LA_LIVRAISON') $q$,
   'ADRESSE_REQUISE%', 'client3 : adresse obligatoire en livraison');
+-- Compte sans téléphone (cas d'une connexion Google) : commande refusée
+update public.profiles set phone = null where id = auth.uid();
+select optitry_tests.expect_error(
+  $q$ select public.place_order('RETRAIT', null, 'A_LA_LIVRAISON') $q$,
+  'TELEPHONE_REQUIS%', 'client3 : téléphone obligatoire pour commander');
+update public.profiles set phone = '+216 20 000 003' where id = auth.uid();
 
 -- =============================================================================
 -- Opticien 3 (Optique Ribat, Monastir)

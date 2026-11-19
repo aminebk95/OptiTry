@@ -25,6 +25,7 @@ object AppError {
         "ROLE_OPTICIEN_REQUIS" to "Seul un compte opticien peut créer une boutique.",
         "PANIER_VIDE" to "Votre panier est vide.",
         "ADRESSE_REQUISE" to "Indiquez une adresse de livraison.",
+        "TELEPHONE_REQUIS" to "Ajoutez votre numéro de téléphone : l'opticien en a besoin pour vous joindre.",
         "ARTICLE_INDISPONIBLE" to "Un article n'est plus en vente.",
         "STOCK_INSUFFISANT" to "Stock insuffisant pour un article.",
         "COMMANDE_INTROUVABLE" to "Commande introuvable.",

@@ -8,6 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import isimm.ing1x.projetsem.core.di.appContainer
 import isimm.ing1x.projetsem.core.util.AppError
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
+import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
+import isimm.ing1x.projetsem.feature.auth.domain.PhoneValidator
+import isimm.ing1x.projetsem.feature.auth.domain.ProfileRepository
 import isimm.ing1x.projetsem.feature.cart.domain.CartCalculator
 import isimm.ing1x.projetsem.feature.cart.domain.CartRepository
 import isimm.ing1x.projetsem.feature.catalog.domain.CatalogRepository
@@ -36,6 +39,9 @@ data class CheckoutUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
     val summary: CartSummary = CartSummary.EMPTY,
+    /** Téléphone de contact (prérempli depuis le profil, obligatoire). */
+    val phone: String = "",
+    val phoneError: String? = null,
     val deliveryMode: DeliveryMode = DeliveryMode.RETRAIT,
     val address: String = "",
     val addressError: String? = null,
@@ -55,6 +61,8 @@ data class CheckoutUiState(
  * commandes existent quand même et pourront être payées depuis leur détail.
  */
 class CheckoutViewModel(
+    private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository,
     private val cartRepository: CartRepository,
     private val orderRepository: OrderRepository,
     private val paymentProviders: Map<PaymentMethod, PaymentProvider>,
@@ -65,8 +73,25 @@ class CheckoutViewModel(
     private val _uiState = MutableStateFlow(CheckoutUiState())
     val uiState: StateFlow<CheckoutUiState> = _uiState.asStateFlow()
 
+    /** Numéro enregistré dans le profil (pour ne le réécrire que s'il change). */
+    private var savedPhone: String? = null
+
     init {
         load()
+        loadPhone()
+    }
+
+    /** Préremplit le téléphone depuis le profil (vide pour un compte Google). */
+    private fun loadPhone() {
+        viewModelScope.launch {
+            runCatchingCancellable {
+                val userId = authRepository.currentUserId() ?: return@runCatchingCancellable null
+                profileRepository.getMyProfile(userId, null).phone
+            }.onSuccess { phone ->
+                savedPhone = phone
+                if (!phone.isNullOrBlank()) _uiState.update { if (it.phone.isBlank()) it.copy(phone = phone) else it }
+            }
+        }
     }
 
     fun load() {
@@ -78,6 +103,7 @@ class CheckoutViewModel(
         }
     }
 
+    fun setPhone(value: String) = _uiState.update { it.copy(phone = value, phoneError = null) }
     fun setDeliveryMode(mode: DeliveryMode) = _uiState.update { it.copy(deliveryMode = mode, addressError = null) }
     fun setAddress(value: String) = _uiState.update { it.copy(address = value, addressError = null) }
     fun setPaymentMethod(method: PaymentMethod) = _uiState.update { it.copy(paymentMethod = method, cardErrors = CardErrors()) }
@@ -100,16 +126,33 @@ class CheckoutViewModel(
         } else {
             null
         }
+        val phoneError = PhoneValidator.error(s.phone)
         val cardErrors = if (s.paymentMethod == PaymentMethod.CARTE_SIMULEE) CardValidator.validate(s.card) else CardErrors()
-        if (addressError != null || cardErrors.hasErrors) {
-            _uiState.update { it.copy(addressError = addressError, cardErrors = cardErrors) }
+        if (phoneError != null || addressError != null || cardErrors.hasErrors) {
+            _uiState.update { it.copy(phoneError = phoneError, addressError = addressError, cardErrors = cardErrors) }
             return
         }
         val provider = paymentProviders.getValue(s.paymentMethod)
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true) }
-            // 2. Commande atomique (stock vérifié et décrémenté côté serveur)
+            // 2. Téléphone enregistré dans le profil AVANT la commande : l'opticien
+            //    le lit dans le profil du client (et place_order l'exige).
+            val phone = s.phone.trim().replace(Regex("""\s+"""), " ")
+            if (PhoneValidator.normalize(phone) != savedPhone?.let(PhoneValidator::normalize)) {
+                val saved = runCatchingCancellable {
+                    val userId = authRepository.currentUserId() ?: error("Session expirée")
+                    profileRepository.updatePhone(userId, phone)
+                }
+                if (saved.isFailure) {
+                    _uiState.update {
+                        it.copy(isSubmitting = false, message = "Numéro non enregistré : ${AppError.message(saved.exceptionOrNull()!!)}")
+                    }
+                    return@launch
+                }
+                savedPhone = phone
+            }
+            // 3. Commande atomique (stock vérifié et décrémenté côté serveur)
             val orders = runCatchingCancellable {
                 orderRepository.placeOrder(
                     mode = s.deliveryMode,
@@ -124,14 +167,14 @@ class CheckoutViewModel(
             }
             runCatchingCancellable { cartRepository.refreshCount() }
 
-            // 3. Paiement (les commandes existent déjà : un refus ne les annule pas)
+            // 4. Paiement (les commandes existent déjà : un refus ne les annule pas)
             val payment = runCatchingCancellable {
                 provider.pay(orders, s.card.takeIf { s.paymentMethod == PaymentMethod.CARTE_SIMULEE })
             }.getOrElse { e -> PaymentResult.Declined(AppError.message(e)) }
 
             _uiState.update { it.copy(isSubmitting = false, result = CheckoutResult(orders, payment)) }
 
-            // 4. « Vous aimerez aussi » (secondaire : un échec n'affiche simplement rien)
+            // 5. « Vous aimerez aussi » (secondaire : un échec n'affiche simplement rien)
             orders.firstOrNull()?.items?.firstOrNull()?.let { item ->
                 runCatchingCancellable { catalogRepository.similar(item.frameId, 8) }
                     .onSuccess { list -> _uiState.update { it.copy(alsoLike = list) } }
@@ -143,7 +186,7 @@ class CheckoutViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val c = appContainer()
-                CheckoutViewModel(c.cartRepository, c.orderRepository, c.paymentProviders, c.catalogRepository, c.favoritesRepository)
+                CheckoutViewModel(c.authRepository, c.profileRepository, c.cartRepository, c.orderRepository, c.paymentProviders, c.catalogRepository, c.favoritesRepository)
             }
         }
     }

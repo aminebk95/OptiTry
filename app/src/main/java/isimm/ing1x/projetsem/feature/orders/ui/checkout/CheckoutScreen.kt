@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -146,6 +147,27 @@ private fun CheckoutForm(state: CheckoutUiState, viewModel: CheckoutViewModel, m
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Téléphone obligatoire : un compte Google n'en fournit pas, et sans lui
+        // l'opticien (ou le livreur) ne peut pas joindre le client.
+        SectionCard("Contact", Icons.Outlined.Phone) {
+            OutlinedTextField(
+                shape = FieldShape,
+                value = state.phone,
+                onValueChange = viewModel::setPhone,
+                label = { Text("Téléphone *") },
+                placeholder = { Text("20 123 456") },
+                leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null) },
+                isError = state.phoneError != null,
+                supportingText = {
+                    Text(state.phoneError ?: "L'opticien vous appelle pour le retrait ou la livraison. Enregistré dans votre profil.")
+                },
+                singleLine = true,
+                enabled = !state.isSubmitting,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         SectionCard("Réception", Icons.Outlined.LocalShipping) {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DeliveryMode.entries.forEach { mode ->

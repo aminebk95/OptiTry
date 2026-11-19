@@ -10,6 +10,12 @@ interface ProfileRepository {
     /** Choix définitif du rôle (RPC choose_role, refusé si déjà défini). */
     suspend fun chooseRole(role: UserRole)
 
+    /**
+     * Numéro de téléphone du profil (RLS : uniquement le sien). L'opticien
+     * le voit sur les commandes du client, même celles déjà passées.
+     */
+    suspend fun updatePhone(userId: String, phone: String)
+
     /** L'opticien a-t-il déjà créé sa boutique ? */
     suspend fun hasShop(userId: String): Boolean
 }

@@ -68,7 +68,7 @@ private val opticienTabs = listOf(
 
 /** Espace client (l'analyse du visage arrive en Phase 7). */
 @Composable
-fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
+fun ClientShell(profile: Profile, onSignOut: () -> Unit, onProfileChanged: () -> Unit) {
     // Badge de l'onglet Panier : compteur partagé par le dépôt du panier.
     val cartRepository = (LocalContext.current.applicationContext as OptiTryApp).container.cartRepository
     val cartCount by cartRepository.itemCount.collectAsStateWithLifecycle()
@@ -134,6 +134,7 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit) {
                 onSignOut = onSignOut,
                 onOpenOrders = { navController.navigate(MyOrdersRoute) },
                 onBack = { navController.popBackStack() },
+                onProfileChanged = onProfileChanged,
             )
         }
         composable<FrameDetailRoute> {
@@ -247,7 +248,12 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
             ShopEditScreen(onShopCreated = onShopCreated)
         }
         composable<AccountRoute> {
-            AccountScreen(profile = profile, onSignOut = onSignOut, onBack = { navController.popBackStack() })
+            AccountScreen(
+                profile = profile,
+                onSignOut = onSignOut,
+                onBack = { navController.popBackStack() },
+                onProfileChanged = onShopCreated,
+            )
         }
     }
 }

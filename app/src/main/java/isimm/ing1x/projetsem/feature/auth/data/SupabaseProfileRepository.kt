@@ -50,6 +50,12 @@ class SupabaseProfileRepository(private val supabase: SupabaseClient) : ProfileR
         supabase.postgrest.rpc("choose_role", buildJsonObject { put("p_role", value) })
     }
 
+    override suspend fun updatePhone(userId: String, phone: String) {
+        supabase.from("profiles").update(buildJsonObject { put("phone", phone) }) {
+            filter { eq("id", userId) }
+        }
+    }
+
     override suspend fun hasShop(userId: String): Boolean =
         supabase.from("shops")
             .select(Columns.list("id")) { filter { eq("owner_id", userId) } }

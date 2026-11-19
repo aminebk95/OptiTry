@@ -217,6 +217,12 @@ begin
      and char_length(trim(coalesce(p_delivery_address, ''))) < 5 then
     raise exception 'ADRESSE_REQUISE: adresse de livraison manquante';
   end if;
+  -- Téléphone obligatoire (compte Google : pas de numéro au départ) : l'opticien
+  -- et le livreur le lisent dans le profil du client.
+  if not exists (select 1 from public.profiles p
+                  where p.id = v_uid and char_length(trim(coalesce(p.phone, ''))) >= 8) then
+    raise exception 'TELEPHONE_REQUIS: numéro de téléphone manquant dans le profil';
+  end if;
 
   -- 1. Verrouille les montures du panier (ordre fixe : évite les interblocages
   --    entre deux clients qui achètent les mêmes articles en même temps).

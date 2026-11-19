@@ -72,6 +72,7 @@ fun RootScreen() {
             is SessionState.Client -> ClientShell(
                 profile = state.profile,
                 onSignOut = sessionViewModel::signOut,
+                onProfileChanged = sessionViewModel::reload,
             )
             is SessionState.Opticien -> OpticienShell(
                 profile = state.profile,

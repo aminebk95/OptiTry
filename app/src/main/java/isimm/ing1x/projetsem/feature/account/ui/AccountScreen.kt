@@ -44,6 +44,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
+import isimm.ing1x.projetsem.feature.auth.domain.model.UserRole
+import isimm.ing1x.projetsem.core.ui.components.FieldShape
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 /** Compte de l'utilisateur connecté (commun aux deux rôles) + déconnexion. */
 @Composable
@@ -53,8 +64,14 @@ fun AccountScreen(
     onOpenOrders: (() -> Unit)? = null,
     /** Non nul quand le profil est ouvert depuis l'accueil (client) plutôt que comme onglet. */
     onBack: (() -> Unit)? = null,
+    /** Profil modifié (téléphone) : recharge la session. */
+    onProfileChanged: () -> Unit = {},
+    viewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
 ) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    val phoneEdit by viewModel.phoneEdit.collectAsStateWithLifecycle()
+    val isClient = profile.role == UserRole.CLIENT
+    val missingPhone = profile.phone.isNullOrBlank()
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -83,6 +100,28 @@ fun AccountScreen(
             AssistChip(onClick = {}, label = { Text(it.label) }, enabled = false)
         }
 
+        // Compte Google sans numéro : sans lui, l'opticien ne peut pas joindre le client.
+        if (isClient && missingPhone) {
+            Spacer(Modifier.height(24.dp))
+            Surface(
+                color = MaterialTheme.extraColors.warningContainer,
+                contentColor = MaterialTheme.extraColors.onWarningContainer,
+                shape = MaterialTheme.shapes.medium,
+                onClick = { viewModel.startPhoneEdit(profile.phone) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Phone, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "Ajoutez votre numéro : l'opticien en a besoin pour le retrait ou la livraison de vos commandes.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -90,7 +129,17 @@ fun AccountScreen(
         ) {
             InfoRow(Icons.Outlined.Email, "Email", profile.email ?: "—")
             HorizontalDivider()
-            InfoRow(Icons.Outlined.Phone, "Téléphone", profile.phone ?: "Non renseigné")
+            ListItem(
+                leadingContent = { Icon(Icons.Outlined.Phone, contentDescription = null) },
+                overlineContent = { Text("Téléphone") },
+                headlineContent = { Text(profile.phone?.takeIf { it.isNotBlank() } ?: "Non renseigné") },
+                trailingContent = {
+                    TextButton(onClick = { viewModel.startPhoneEdit(profile.phone) }) {
+                        Text(if (missingPhone) "Ajouter" else "Modifier")
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
             HorizontalDivider()
             InfoRow(Icons.Outlined.Badge, "Type de compte", profile.role?.label ?: "—")
         }
@@ -118,6 +167,36 @@ fun AccountScreen(
             Spacer(Modifier.size(8.dp))
             Text("Se déconnecter")
         }
+    }
+
+    phoneEdit?.let { edit ->
+        AlertDialog(
+            onDismissRequest = { if (!edit.isSaving) viewModel.cancelPhoneEdit() },
+            title = { Text("Numéro de téléphone") },
+            text = {
+                OutlinedTextField(
+                    value = edit.value,
+                    onValueChange = viewModel::onPhoneChange,
+                    label = { Text("Téléphone") },
+                    placeholder = { Text("20 123 456") },
+                    leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null) },
+                    isError = edit.error != null,
+                    supportingText = { Text(edit.error ?: "8 chiffres, ou +indicatif pour un numéro étranger.") },
+                    singleLine = true,
+                    enabled = !edit.isSaving,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    shape = FieldShape,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.savePhone(onProfileChanged) }, enabled = !edit.isSaving) {
+                    Text(if (edit.isSaving) "Enregistrement…" else "Enregistrer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelPhoneEdit, enabled = !edit.isSaving) { Text("Annuler") }
+            },
+        )
     }
 
     if (confirmSignOut) {

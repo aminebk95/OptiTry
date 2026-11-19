@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,7 +84,11 @@ fun TabsScaffold(
     val onTabScreen = currentDestination == null ||
         tabs.any { tab -> currentDestination.hierarchy.any { it.hasRoute(tab.route::class) } }
 
+    // Pas de marge système ici : chaque écran gère le haut lui-même (son
+    // Scaffold, ou statusBarsPadding), ce qui permet à un en-tête coloré
+    // (profil) ou à la caméra de passer sous la barre d'état.
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (onTabScreen) {
                 FloatingTabBar(

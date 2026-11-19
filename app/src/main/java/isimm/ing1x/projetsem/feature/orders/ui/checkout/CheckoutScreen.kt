@@ -342,7 +342,6 @@ private fun ConfirmationView(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
             .padding(24.dp),
     ) {
         Spacer(Modifier.height(24.dp))

@@ -157,6 +157,27 @@ fun StatusBarIcons(darkIcons: Boolean) {
     }
 }
 
+/**
+ * Icônes de la barre d'état pour un écran plein écran (caméra, en-tête
+ * coloré) : [darkIcons] tant que l'écran est affiché, puis retour aux
+ * icônes du thème en le quittant (les écrans suivants ne les fixent pas).
+ */
+@Composable
+fun ScreenStatusBarIcons(darkIcons: Boolean) {
+    StatusBarIcons(darkIcons)
+    val view = LocalView.current
+    val themeDark = !androidx.compose.foundation.isSystemInDarkTheme()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            if (!view.isInEditMode) {
+                (view.context as? Activity)?.window?.let {
+                    WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = themeDark
+                }
+            }
+        }
+    }
+}
+
 /** Trois atouts de l'application, affichés dans le bandeau de connexion. */
 @Composable
 fun AuthHighlights(modifier: Modifier = Modifier) {

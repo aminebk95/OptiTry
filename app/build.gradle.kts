@@ -133,6 +133,15 @@ android {
     }
 
     buildTypes {
+        // Debug : seulement les processeurs des appareils de test (le Galaxy A11
+        // est en 32 bits armeabi-v7a, l'émulateur en x86_64) -> APK bien plus
+        // léger à installer par Wi-Fi. -Pabi=armeabi-v7a pour un seul type.
+        debug {
+            ndk {
+                abiFilters += providers.gradleProperty("abi").orNull?.split(",")?.map(String::trim)
+                    ?: listOf("armeabi-v7a", "x86_64")
+            }
+        }
         release {
             optimization {
                 enable = true

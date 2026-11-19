@@ -67,7 +67,7 @@ import isimm.ing1x.projetsem.core.ui.components.WhitePill
 import isimm.ing1x.projetsem.core.ui.components.animateFromZero
 import isimm.ing1x.projetsem.core.ui.components.rememberCameraPermission
 import isimm.ing1x.projetsem.core.ui.theme.extraColors
-import isimm.ing1x.projetsem.feature.auth.ui.components.StatusBarIcons
+import isimm.ing1x.projetsem.feature.auth.ui.components.ScreenStatusBarIcons
 import isimm.ing1x.projetsem.feature.catalog.ui.components.FrameCardView
 import isimm.ing1x.projetsem.feature.catalog.ui.components.SectionHeader
 import isimm.ing1x.projetsem.feature.faceshape.domain.FaceShapeAnalysis
@@ -97,15 +97,7 @@ fun FaceShapeScreen(
     // En quittant l'écran, retour aux icônes de l'application.
     val analysis = state.analysis
     val showResult = state.step == FaceShapeStep.RESULT && analysis != null
-    StatusBarIcons(darkIcons = showResult && !darkTheme)
-    val view = LocalView.current
-    DisposableEffect(Unit) {
-        onDispose {
-            (view.context as? Activity)?.window?.let {
-                WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = !darkTheme
-            }
-        }
-    }
+    ScreenStatusBarIcons(darkIcons = showResult && !darkTheme)
 
     if (showResult && analysis != null) {
         ResultContent(

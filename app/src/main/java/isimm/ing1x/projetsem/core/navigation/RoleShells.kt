@@ -135,6 +135,9 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit, onProfileChanged: () ->
                 onOpenOrders = { navController.navigate(MyOrdersRoute) },
                 onBack = { navController.popBackStack() },
                 onProfileChanged = onProfileChanged,
+                onOpenFavorites = { openTab(FavoritesRoute) },
+                onOpenCart = { openTab(CartRoute) },
+                onAnalyzeFace = { navController.navigate(FaceShapeRoute) },
             )
         }
         composable<FrameDetailRoute> {
@@ -253,6 +256,8 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
                 onSignOut = onSignOut,
                 onBack = { navController.popBackStack() },
                 onProfileChanged = onShopCreated,
+                onOpenOrders = { openTab(ShopOrdersRoute) },
+                onOpenShop = { openTab(ShopProfileRoute) },
             )
         }
     }

@@ -83,6 +83,8 @@ fun TryOnScreen(
         viewModel.messageShown()
     }
 
+    // Vidéo plein écran sous la barre d'état : icônes blanches.
+    isimm.ing1x.projetsem.feature.auth.ui.components.ScreenStatusBarIcons(darkIcons = false)
     Scaffold(
         containerColor = Color.Black,
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 120.dp)) },

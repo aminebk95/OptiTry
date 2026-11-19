@@ -5,7 +5,7 @@
 -- PostgreSQL interdit d'utiliser une valeur d'enum dans la même transaction
 -- que son ajout : l'étape 2 (qui utilise ces valeurs) doit être un autre Run.
 --
--- Relançable sans erreur (IF NOT EXISTS).
+-- Relançable sans erreur (IF NOT EXISTS). Ne rien ajouter d'autre à ce Run.
 --
 -- Correspondance clés du modèle (ml/face_shape_rules.json) -> enum :
 --   rectangle -> rectangulaire   square   -> carree      round    -> ronde
@@ -20,5 +20,6 @@ alter type public.frame_shape add value if not exists 'geometrique';
 alter type public.frame_shape add value if not exists 'oversize';
 alter type public.frame_shape add value if not exists 'sans_monture';
 
--- Vérification : doit lister les 11 formes.
-select unnest(enum_range(null::public.frame_shape)) as frame_shape;
+-- PAS de vérification ici : lire les nouvelles valeurs dans le même Run est
+-- interdit (« unsafe use of new value »). Résultat attendu : « Success. No
+-- rows returned ». La vérification se fait au début de l'étape 2.

@@ -138,7 +138,8 @@ nouvelle valeur d'enum dans la transaction qui l'ajoute). Les deux scripts sont
 relançables sans erreur.
 
 1. **New query** → coller `supabase/migration-faceshape-ml-1-enum.sql` → **Run**.
-   Résultat attendu : 11 lignes (`rectangulaire` … `sans_monture`).
+   Résultat attendu : « Success. No rows returned » (aucune vérification dans ce Run :
+   PostgreSQL refuse de lire une valeur d'enum dans la transaction qui l'ajoute).
 2. **New query** (nouvel onglet) → coller `supabase/migration-faceshape-ml-2.sql` → **Run**.
    Résultats attendus :
    - `lignes = 55`, `score_min = -2`, `score_max = 2` ;

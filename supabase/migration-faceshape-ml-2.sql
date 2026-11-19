@@ -11,6 +11,15 @@
 --  5. Données de démo : formes de monture variées, probabilités des profils
 -- =============================================================================
 
+-- Garde-fou : l'étape 1 doit avoir été exécutée (sinon arrêt, rien n'est modifié).
+do $$
+begin
+  if not exists (select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid
+                  where t.typname = 'frame_shape' and e.enumlabel = 'sans_monture') then
+    raise exception 'Exécutez d''abord migration-faceshape-ml-1-enum.sql (étape 1), puis relancez ce script.';
+  end if;
+end $$;
+
 begin;
 
 -- 1. Probabilités du modèle --------------------------------------------------

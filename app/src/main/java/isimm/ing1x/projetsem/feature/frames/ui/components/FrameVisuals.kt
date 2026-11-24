@@ -150,10 +150,12 @@ fun FrameThumbnail(
     shape: FrameShape,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    /** Fond derrière la photo ; transparent pour laisser voir un halo posé dessous. */
+    background: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = modifier.background(background),
     ) {
         val placeholder: @Composable () -> Unit = {
             FrameShapeIllustration(shape, Modifier.fillMaxSize().padding(8.dp))

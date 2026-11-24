@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.core.navigation
 
+import androidx.navigation.toRoute
+import isimm.ing1x.projetsem.core.ui.components.SharedScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Dashboard
@@ -94,7 +96,7 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit, onProfileChanged: () ->
         val openCatalog: () -> Unit = { openTab(CatalogRoute()) }
         val openOrder: (String) -> Unit = { id -> navController.navigate(OrderDetailRoute(id, asShop = false)) }
         composable<ClientHomeRoute> {
-            ClientHomeScreen(
+            SharedScreen { ClientHomeScreen(
                 userName = profile.fullName,
                 userPhotoUrl = profile.avatarUrl,
                 onOpenFrame = openFrame,
@@ -104,10 +106,10 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit, onProfileChanged: () ->
                 onOpenShape = { shape -> navController.navigate(CatalogRoute(shape = shape.name)) },
                 onOpenOrders = { navController.navigate(MyOrdersRoute) },
                 onOpenProfile = { navController.navigate(AccountRoute) },
-            )
+            ) }
         }
-        composable<CatalogRoute> { CatalogScreen(onOpenFrame = openFrame) }
-        composable<FavoritesRoute> { FavoritesScreen(onOpenFrame = openFrame, onBrowse = openCatalog) }
+        composable<CatalogRoute> { SharedScreen { CatalogScreen(onOpenFrame = openFrame) } }
+        composable<FavoritesRoute> { SharedScreen { FavoritesScreen(onOpenFrame = openFrame, onBrowse = openCatalog) } }
         composable<CartRoute> {
             CartScreen(
                 onCheckout = { navController.navigate(CheckoutRoute) },
@@ -141,13 +143,16 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit, onProfileChanged: () ->
                 onAnalyzeFace = { navController.navigate(FaceShapeRoute) },
             )
         }
-        composable<FrameDetailRoute> {
-            FrameDetailScreen(
-                onBack = { navController.popBackStack() },
-                onTryOn = { id -> navController.navigate(TryOnRoute(id)) },
-                onOpenFrame = openFrame,
-                onOpenCart = { openTab(CartRoute) },
-            )
+        composable<FrameDetailRoute> { entry ->
+            SharedScreen {
+                FrameDetailScreen(
+                    frameId = entry.toRoute<FrameDetailRoute>().frameId,
+                    onBack = { navController.popBackStack() },
+                    onTryOn = { id -> navController.navigate(TryOnRoute(id)) },
+                    onOpenFrame = openFrame,
+                    onOpenCart = { openTab(CartRoute) },
+                )
+            }
         }
         composable<TryOnRoute> { TryOnScreen(onBack = { navController.popBackStack() }) }
         composable<FaceShapeRoute> {

@@ -527,3 +527,8 @@ Remplace la palette et la typographie de D25 (les rôles de couleur restent les 
   cascade jouée une seule fois par carte, appui « tassé » avec rebond, squelettes
   lumineux pendant les chargements. Toutes neutralisées si l'utilisateur a désactivé les
   animations d'Android.
+- **Transition partagée carte -> fiche** (`SharedTransitions.kt`) : transformation de
+  conteneur. La fiche se charge depuis le réseau : son emplacement héros existe dès la
+  première image (shimmer) avec la clé de la monture (`frameId` lu dans la route), la photo
+  arrive ensuite. Sur l'accueil, une monture présente à la fois dans « Recommandé » et
+  « Nouveautés » ne vole que depuis la première rangée.

@@ -1,5 +1,16 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.detail
 
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.theme.ProductNameLargeStyle
+import isimm.ing1x.projetsem.core.ui.theme.ImageShape
+import isimm.ing1x.projetsem.core.ui.components.sharedFrameImage
+import isimm.ing1x.projetsem.core.ui.components.pressScale
+import isimm.ing1x.projetsem.core.ui.components.lensHalo
+import isimm.ing1x.projetsem.core.ui.components.StarColor
+import isimm.ing1x.projetsem.core.ui.components.SkeletonBlock
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateDpAsState
 import isimm.ing1x.projetsem.core.ui.components.bounceWhenActivated
 import android.content.Intent
 import android.net.Uri
@@ -62,7 +73,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import isimm.ing1x.projetsem.core.ui.components.BrandCard
-import isimm.ing1x.projetsem.core.ui.components.BrandNavy
 import isimm.ing1x.projetsem.core.ui.components.SectionCard
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -79,7 +89,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.ui.components.formatRating
 import isimm.ing1x.projetsem.core.util.MapsLauncher
 import isimm.ing1x.projetsem.core.util.formatDate
@@ -103,10 +112,15 @@ import isimm.ing1x.projetsem.feature.reviews.ui.ReviewEditorSheet
 import isimm.ing1x.projetsem.feature.reviews.ui.ReviewItem
 import isimm.ing1x.projetsem.feature.shop.domain.model.Shop
 
-/** Fiche d'un article côté client, avec le bouton « Essayer ». */
+/**
+ * Fiche d'un article côté client, avec le bouton « Essayer ».
+ * [frameId] ne sert qu'à l'animation : la photo héros reprend la clé de la
+ * carte touchée (transition partagée) avant même que la fiche soit chargée.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FrameDetailScreen(
+    frameId: String,
     onBack: () -> Unit,
     onTryOn: (String) -> Unit,
     onOpenFrame: (String) -> Unit,
@@ -157,7 +171,10 @@ fun FrameDetailScreen(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
-                        modifier = Modifier.padding(start = 8.dp).size(44.dp),
+                        modifier = Modifier
+                            .padding(start = MaterialTheme.spacing.xs)
+                            .size(MaterialTheme.spacing.touch)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
                 },
                 actions = {
@@ -165,7 +182,7 @@ fun FrameDetailScreen(
                         FavoriteButton(
                             isFavorite = detail.frame.id in favorites,
                             onToggle = { viewModel.toggleFavorite() },
-                            size = 44.dp,
+                            size = MaterialTheme.spacing.touch,
                             modifier = Modifier.padding(end = 8.dp),
                         )
                     }
@@ -187,11 +204,18 @@ fun FrameDetailScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when {
-            state.isLoading && detail == null -> LoadingView(modifier)
             state.error != null && detail == null -> ErrorView(state.error!!, modifier, onRetry = viewModel::load)
-            detail != null -> Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                PhotoPager(detail.frame)
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Chargement : la photo héros (partagée avec la carte) est déjà en place, en shimmer.
+            detail == null -> Column(modifier.fillMaxSize()) {
+                HeroFrame(frameId) { SkeletonBlock(Modifier.fillMaxSize(), shape = ImageShape) }
+                DetailSkeleton()
+            }
+            else -> Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                HeroFrame(frameId) { PhotoPager(detail.frame) }
+                Column(
+                    Modifier.padding(MaterialTheme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+                ) {
                     Header(detail)
                     SpecsCard(detail.frame)
                     ShopCard(detail.shop)
@@ -229,42 +253,80 @@ fun FrameDetailScreen(
     }
 }
 
-/** Photos dans une grande carte blanche arrondie, points de pagination dessous. */
+/**
+ * Emplacement héros de la photo : grand cadre arrondi sur halo « verre »,
+ * marqué pour la transition partagée avec la carte du catalogue.
+ */
+@Composable
+private fun HeroFrame(frameId: String, content: @Composable () -> Unit) {
+    val shape = MaterialTheme.shapes.large
+    Box(
+        Modifier
+            .padding(horizontal = MaterialTheme.spacing.md)
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .sharedFrameImage(frameId, shape)
+            .clip(shape)
+            .lensHalo(),
+    ) { content() }
+}
+
+/** Photos en grand, points de pagination posés sur la photo. */
 @Composable
 private fun PhotoPager(frame: Frame) {
     val photos = frame.photos
-    val frameModifier = Modifier
-        .padding(horizontal = 16.dp)
-        .fillMaxWidth()
-        .aspectRatio(4f / 3f)
-        .clip(MaterialTheme.shapes.large)
-        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-        .padding(8.dp)
-        .clip(RoundedCornerShape(18.dp))
     if (photos.isEmpty()) {
-        FrameThumbnail(null, frame.shape, frame.displayName, frameModifier)
+        FrameThumbnail(null, frame.shape, frame.displayName, Modifier.fillMaxSize(), background = Color.Transparent)
         return
     }
     val pager = rememberPagerState { photos.size }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(state = pager, modifier = frameModifier) { page ->
-            FrameThumbnail(photos[page].url, frame.shape, "Photo ${page + 1} sur ${photos.size}", Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            FrameThumbnail(
+                photos[page].url,
+                frame.shape,
+                "Photo ${page + 1} sur ${photos.size}",
+                Modifier.fillMaxSize(),
+                background = Color.Transparent,
+            )
         }
         if (photos.size > 1) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = MaterialTheme.spacing.md)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
                 repeat(photos.size) { i ->
                     val active = i == pager.currentPage
+                    val width by animateDpAsState(if (active) 20.dp else 6.dp, label = "dot")
                     Box(
                         Modifier
                             .height(6.dp)
-                            .width(if (active) 20.dp else 6.dp)
+                            .width(width)
                             .clip(CircleShape)
                             .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     )
                 }
             }
         }
+    }
+}
+
+/** Squelette du texte de la fiche (sous la photo héros) pendant le chargement. */
+@Composable
+private fun DetailSkeleton() {
+    val spacing = MaterialTheme.spacing
+    Column(Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(12.dp), shape = CircleShape)
+        SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(28.dp), shape = CircleShape)
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            repeat(3) { SkeletonBlock(Modifier.width(96.dp).height(32.dp), shape = CircleShape) }
+        }
+        SkeletonBlock(Modifier.fillMaxWidth().height(160.dp), shape = MaterialTheme.shapes.medium)
     }
 }
 
@@ -279,8 +341,13 @@ private fun Header(detail: FrameDetail) {
     val c = MaterialTheme.colorScheme
     val x = MaterialTheme.extraColors
     Column {
-        Text(frame.brand, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-        Text(frame.model, style = MaterialTheme.typography.headlineMedium)
+        Text(frame.brand.uppercase(), style = MaterialTheme.typography.labelMedium, color = x.accent)
+        Text(frame.model, style = ProductNameLargeStyle)
+        Text(
+            "${frame.shape.label} · ${frame.gender.label}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+        )
         Spacer(Modifier.height(12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (frame.ratingCount > 0) {
@@ -289,7 +356,7 @@ private fun Header(detail: FrameDetail) {
                     Icons.Filled.Star,
                     container = c.surfaceContainerLowest,
                     content = c.onSurface,
-                    iconTint = Color(0xFFF5A524),
+                    iconTint = StarColor,
                 )
             } else {
                 // Pas d'étoiles vides : elles se lisent comme une mauvaise note.
@@ -312,6 +379,7 @@ private fun InfoPill(text: String, icon: ImageVector, container: Color, content:
         modifier = Modifier
             .clip(CircleShape)
             .background(container)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (container == MaterialTheme.colorScheme.surfaceContainerLowest) 1f else 0f), CircleShape)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
@@ -350,8 +418,8 @@ private fun SpecsCard(frame: Frame) {
 private fun SpecTile(label: String, value: String, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.background)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -434,42 +502,48 @@ private fun ReviewsSection(
 }
 
 /**
- * Barre d'achat : carte marine flottante (comme le total du panier) avec le
- * prix, « Essayer » (contour blanc) et « Panier » (bouton blanc plein).
+ * Barre d'achat : carte marine flottante avec le prix, « Essayer en 3D »
+ * (contour champagne : l'action signature) et « Panier » (bouton blanc plein).
  */
 @Composable
 private fun BuyBar(frame: Frame, isAdding: Boolean, onTryOn: () -> Unit, onAddToCart: () -> Unit) {
+    val extra = MaterialTheme.extraColors
+    val spacing = MaterialTheme.spacing
     BrandCard(
-        modifier = Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-        contentPadding = 16.dp,
+        modifier = Modifier.navigationBarsPadding().padding(start = spacing.md, end = spacing.md, top = spacing.xs, bottom = spacing.sm),
+        contentPadding = spacing.md,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Text("Prix", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-                Text(formatPrice(frame.price), style = MaterialTheme.typography.titleLarge, color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            Column(Modifier.weight(1f).padding(start = spacing.xxs)) {
+                Text("Prix", style = MaterialTheme.typography.labelMedium, color = extra.onBrandMuted)
+                Text(formatPrice(frame.price), style = MaterialTheme.typography.titleLarge, color = extra.onBrand)
             }
             if (frame.has3dModel) {
+                val tryInteraction = remember { MutableInteractionSource() }
                 OutlinedButton(
                     onClick = onTryOn,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier.height(52.dp),
+                    interactionSource = tryInteraction,
+                    border = BorderStroke(1.dp, extra.brandGold),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = extra.brandGold),
+                    modifier = Modifier.height(52.dp).pressScale(tryInteraction),
                 ) {
                     Icon(Icons.Outlined.ViewInAr, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Essayer")
                 }
             }
+            val cartInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = onAddToCart,
                 enabled = frame.stock > 0 && !isAdding,
+                interactionSource = cartInteraction,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = BrandNavy,
-                    disabledContainerColor = Color.White.copy(alpha = 0.3f),
-                    disabledContentColor = Color.White.copy(alpha = 0.8f),
+                    containerColor = extra.onBrand,
+                    contentColor = extra.brand,
+                    disabledContainerColor = extra.brandGlass,
+                    disabledContentColor = extra.onBrandMuted,
                 ),
-                modifier = Modifier.height(52.dp),
+                modifier = Modifier.height(52.dp).pressScale(cartInteraction),
             ) {
                 Icon(Icons.Outlined.AddShoppingCart, contentDescription = null)
                 Spacer(Modifier.width(6.dp))

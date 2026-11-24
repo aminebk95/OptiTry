@@ -1,5 +1,14 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.home
 
+import isimm.ing1x.projetsem.core.ui.components.lensHalo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.components.rememberEntranceTracker
+import isimm.ing1x.projetsem.core.ui.components.listEntrance
+import isimm.ing1x.projetsem.core.ui.components.SkeletonBlock
+import isimm.ing1x.projetsem.core.ui.components.FrameCardSkeleton
+import androidx.compose.foundation.lazy.itemsIndexed
 import isimm.ing1x.projetsem.core.ui.components.UserAvatar
 import isimm.ing1x.projetsem.core.ui.components.RoundIconButton
 import isimm.ing1x.projetsem.core.ui.components.BrandCard
@@ -104,6 +113,7 @@ fun ClientHomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val favorites by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val entrance = rememberEntranceTracker()
 
     LaunchedEffect(Unit) { viewModel.onShown() }
     LaunchedEffect(state.message) {
@@ -132,7 +142,7 @@ fun ClientHomeScreen(
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         val modifier = Modifier.padding(padding)
         when {
-            state.isLoading -> LoadingView(modifier)
+            state.isLoading -> HomeSkeleton(modifier)
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = { viewModel.load() })
             else -> PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
@@ -140,8 +150,8 @@ fun ClientHomeScreen(
                 modifier = modifier.fillMaxSize(),
             ) {
                 LazyColumn(
-                    contentPadding = PaddingValues(vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(vertical = MaterialTheme.spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item {
@@ -158,6 +168,11 @@ fun ClientHomeScreen(
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
+                                Text(
+                                    "OPTITRY · MAISON D'OPTIQUE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.extraColors.accent,
+                                )
                                 Text(
                                     "Bonjour${userName.substringBefore(' ').takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()} !",
                                     style = MaterialTheme.typography.headlineMedium,
@@ -210,14 +225,14 @@ fun ClientHomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                items(state.recommendations, key = { it.card.id }) { reco ->
+                                itemsIndexed(state.recommendations, key = { _, reco -> reco.card.id }) { index, reco ->
                                     FrameCardView(
                                         card = reco.card,
                                         isFavorite = reco.card.id in favorites,
                                         onClick = { onOpenFrame(reco.card.id) },
                                         onToggleFavorite = { viewModel.toggleFavorite(reco.card.id) },
                                         reason = reco.reasons.firstOrNull(),
-                                        modifier = Modifier.width(180.dp),
+                                        modifier = Modifier.width(180.dp).listEntrance(entrance, "reco-" + reco.card.id, index),
                                     )
                                 }
                             }
@@ -234,13 +249,15 @@ fun ClientHomeScreen(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                items(state.newest, key = { it.id }) { card ->
+                                itemsIndexed(state.newest, key = { _, card -> card.id }) { index, card ->
                                     FrameCardView(
                                         card = card,
                                         isFavorite = card.id in favorites,
                                         onClick = { onOpenFrame(card.id) },
                                         onToggleFavorite = { viewModel.toggleFavorite(card.id) },
-                                        modifier = Modifier.width(180.dp),
+                                        // Déjà en « Recommandé » : une seule photo doit voler vers la fiche.
+                                        sharedImage = state.recommendations.none { it.card.id == card.id },
+                                        modifier = Modifier.width(180.dp).listEntrance(entrance, "new-" + card.id, index),
                                     )
                                 }
                             }
@@ -323,7 +340,7 @@ private fun ToReviewCard(frames: List<FrameCard>, onReview: (FrameCard) -> Unit,
                     card.thumbnailUrl,
                     card.shape,
                     card.displayName,
-                    Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.background),
+                    Modifier.size(56.dp).clip(MaterialTheme.shapes.small).lensHalo(),
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(card.displayName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -340,12 +357,17 @@ private fun SearchShortcut(onClick: () -> Unit, modifier: Modifier = Modifier) {
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         shape = CircleShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth().height(56.dp),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, contentDescription = null)
             Spacer(Modifier.width(12.dp))
-            Text("Rechercher une marque, un modèle…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Rechercher une marque, un modèle…",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -357,11 +379,12 @@ private fun ShapeChip(shape: FrameShape, onClick: () -> Unit) {
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         shape = CircleShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.extraColors.accentContainer),
             ) {
                 FrameShapeIllustration(shape, Modifier.size(32.dp))
             }
@@ -381,15 +404,15 @@ private fun FaceShapeCard(faceShape: FaceShape?, onAnalyze: () -> Unit, modifier
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Analyse du visage",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.8f),
+                    "ANALYSE DU VISAGE · IA",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.extraColors.brandGold,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.xxs))
                 Text(
                     if (faceShape == null) "Quelles montures vous vont ?" else "Visage ${faceShape.adjective}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.extraColors.onBrand,
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -404,5 +427,34 @@ private fun FaceShapeCard(faceShape: FaceShape?, onAnalyze: () -> Unit, modifier
             if (faceShape == null) "Trouver mes lunettes idéales" else "Voir mes lunettes idéales",
             onClick = onAnalyze,
         )
+    }
+}
+
+/** Squelette de l'accueil pendant le premier chargement. */
+@Composable
+private fun HomeSkeleton(modifier: Modifier = Modifier) {
+    val spacing = MaterialTheme.spacing
+    Column(
+        modifier
+            .fillMaxSize()
+            .padding(spacing.md)
+            .semantics { contentDescription = "Chargement de l'accueil" },
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBlock(Modifier.size(52.dp), shape = CircleShape)
+            Spacer(Modifier.width(spacing.sm))
+            Column(Modifier.weight(1f)) {
+                SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(10.dp), shape = CircleShape)
+                Spacer(Modifier.height(spacing.xs))
+                SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(22.dp), shape = CircleShape)
+            }
+        }
+        SkeletonBlock(Modifier.fillMaxWidth().height(56.dp), shape = CircleShape)
+        SkeletonBlock(Modifier.fillMaxWidth().height(200.dp), shape = MaterialTheme.shapes.large)
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            FrameCardSkeleton(Modifier.weight(1f))
+            FrameCardSkeleton(Modifier.weight(1f))
+        }
     }
 }

@@ -1,5 +1,11 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.favorites
 
+import androidx.compose.material3.MaterialTheme
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.components.rememberEntranceTracker
+import isimm.ing1x.projetsem.core.ui.components.listEntrance
+import isimm.ing1x.projetsem.core.ui.components.FrameGridSkeleton
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -86,6 +92,7 @@ fun FavoritesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val favorites by viewModel.favoriteIds.collectAsStateWithLifecycle()
 
+    val entrance = rememberEntranceTracker()
     LaunchedEffect(Unit) { viewModel.load() }
 
     Scaffold(
@@ -101,11 +108,11 @@ fun FavoritesScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (val s = state) {
-            FavoritesUiState.Loading -> LoadingView(modifier)
+            FavoritesUiState.Loading -> FrameGridSkeleton(modifier, rows = 2)
             is FavoritesUiState.Error -> ErrorView(s.message, modifier, onRetry = viewModel::load)
             is FavoritesUiState.Content -> if (s.frames.isEmpty()) {
                 EmptyView(
-                    title = "Aucun favori",
+                    title = "Votre vitrine est vide",
                     message = "Touchez le cœur d'une monture pour la retrouver ici. Vos favoris affinent aussi vos recommandations.",
                     icon = Icons.Outlined.FavoriteBorder,
                     actionLabel = "Parcourir le catalogue",
@@ -115,17 +122,18 @@ fun FavoritesScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(160.dp),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(MaterialTheme.spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
                     modifier = modifier,
                 ) {
-                    items(s.frames, key = { it.id }) { card ->
+                    itemsIndexed(s.frames, key = { _, card -> card.id }) { index, card ->
                         FrameCardView(
                             card = card,
                             isFavorite = card.id in favorites,
                             onClick = { onOpenFrame(card.id) },
                             onToggleFavorite = { viewModel.toggleFavorite(card.id) },
+                            modifier = Modifier.listEntrance(entrance, card.id, index),
                         )
                     }
                 }

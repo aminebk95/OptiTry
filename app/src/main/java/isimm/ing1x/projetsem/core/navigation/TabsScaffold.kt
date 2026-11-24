@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.core.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
+import isimm.ing1x.projetsem.core.ui.components.SharedTransitionHost
 import isimm.ing1x.projetsem.core.ui.components.softShadow
 import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import androidx.compose.foundation.border
@@ -115,16 +117,19 @@ fun TabsScaffold(
     ) { padding ->
         // consumeWindowInsets : les écrans avec leur propre Scaffold / TopAppBar
         // n'ajoutent pas une 2e fois la marge de la barre d'état.
+        // SharedTransitionHost : la photo d'une carte peut « voler » vers la fiche.
+        SharedTransitionHost(Modifier.padding(padding).consumeWindowInsets(padding)) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            modifier = Modifier.fillMaxSize(),
             enterTransition = { screenEnter(tabRoutes) },
             exitTransition = { screenExit(tabRoutes) },
             popEnterTransition = { screenPopEnter(tabRoutes) },
             popExitTransition = { screenPopExit(tabRoutes) },
         ) {
             builder(navController)
+        }
         }
     }
 }

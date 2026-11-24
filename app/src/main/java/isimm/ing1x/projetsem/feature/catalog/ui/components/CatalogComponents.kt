@@ -1,19 +1,24 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.components
 
-import isimm.ing1x.projetsem.core.ui.components.bounceWhenActivated
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.ViewInAr
@@ -27,32 +32,41 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
-import coil3.compose.AsyncImage
-import androidx.compose.ui.unit.dp
-import isimm.ing1x.projetsem.core.ui.theme.extraColors
-import isimm.ing1x.projetsem.core.ui.components.StarColor
-import isimm.ing1x.projetsem.core.ui.components.formatRating
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import isimm.ing1x.projetsem.core.ui.components.StarColor
+import isimm.ing1x.projetsem.core.ui.components.bounceWhenActivated
+import isimm.ing1x.projetsem.core.ui.components.formatRating
+import isimm.ing1x.projetsem.core.ui.components.lensHalo
+import isimm.ing1x.projetsem.core.ui.components.pressScale
+import isimm.ing1x.projetsem.core.ui.components.sharedFrameImage
+import isimm.ing1x.projetsem.core.ui.theme.ImageShape
+import isimm.ing1x.projetsem.core.ui.theme.ProductNameStyle
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
+import isimm.ing1x.projetsem.core.ui.theme.spacing
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.catalog.domain.model.FrameCard
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
 
 /**
- * Vignette d'un article : image (ou illustration de la forme), cœur favori,
- * marque, modèle, prix, note. [reason] : raison d'une recommandation.
+ * Carte d'une monture, façon vitrine : photo posée sur un halo « verre »,
+ * marque en petites capitales laiton, nom du modèle en Fraunces, prix,
+ * puces (forme de la monture, raison d'une recommandation).
+ *
+ * [sharedImage] : la photo « vole » vers la fiche à l'ouverture ; à désactiver
+ * quand la même monture est déjà affichée ailleurs sur l'écran.
  */
 @Composable
 fun FrameCardView(
@@ -62,32 +76,46 @@ fun FrameCardView(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     reason: String? = null,
+    sharedImage: Boolean = true,
 ) {
+    val spacing = MaterialTheme.spacing
+    val interaction = remember { MutableInteractionSource() }
     Card(
         onClick = onClick,
+        interactionSource = interaction,
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        modifier = modifier,
+        modifier = modifier.pressScale(interaction),
     ) {
-        // Photo dans un cadre arrondi, en retrait du bord de la carte.
-        Box(Modifier.padding(8.dp)) {
-            FrameThumbnail(
-                imageUrl = card.thumbnailUrl,
-                shape = card.shape,
-                contentDescription = card.displayName,
-                modifier = Modifier.fillMaxWidth().aspectRatio(5f / 4f).clip(RoundedCornerShape(14.dp)),
-            )
+        Box(Modifier.padding(spacing.xs)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(5f / 4f)
+                    .sharedFrameImage(card.id, ImageShape, enabled = sharedImage)
+                    .clip(ImageShape)
+                    .lensHalo(),
+            ) {
+                FrameThumbnail(
+                    imageUrl = card.thumbnailUrl,
+                    shape = card.shape,
+                    contentDescription = card.displayName,
+                    background = Color.Transparent,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             FavoriteButton(
                 isFavorite = isFavorite,
                 onToggle = onToggleFavorite,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(spacing.xxs),
             )
             if (card.has3dModel == true) {
                 ImageBadge(
-                    text = "3D",
+                    text = "Essai 3D",
                     icon = Icons.Outlined.ViewInAr,
-                    container = MaterialTheme.colorScheme.primary,
-                    content = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                    container = MaterialTheme.extraColors.brand,
+                    content = MaterialTheme.extraColors.onBrand,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(spacing.xs),
                 )
             }
             if (card.isOutOfStock) {
@@ -95,21 +123,30 @@ fun FrameCardView(
                     text = "Rupture",
                     container = MaterialTheme.colorScheme.errorContainer,
                     content = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(spacing.xs),
                 )
             }
         }
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
-            // Hiérarchie : le modèle d'abord, puis le contexte (marque, boutique).
-            Text(card.model, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(start = spacing.sm, end = spacing.sm, bottom = spacing.sm, top = spacing.xxs)) {
+            // Hiérarchie : la maison (marque), puis le modèle, puis le contexte.
             Text(
-                listOfNotNull(card.brand, card.shopName).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                card.brand.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.extraColors.accent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
+            Text(card.model, style = ProductNameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            card.shopName?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(spacing.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     formatPrice(card.price),
@@ -120,24 +157,38 @@ fun FrameCardView(
                 // Sans avis : rien (une mention « pas d'avis » encombrait la ligne du prix).
                 if (card.ratingCount > 0) RatingPill(card.ratingAvg)
             }
-            reason?.let {
-                Spacer(Modifier.height(8.dp))
-                ReasonChip(it)
-            }
+            Spacer(Modifier.height(spacing.xs))
+            if (reason != null) ReasonChip(reason) else ShapeTag(card.shape.label)
         }
     }
 }
 
+/** Puce discrète « forme de la monture » (Aviateur, Ronde…). */
+@Composable
+fun ShapeTag(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = modifier
+            .clip(CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
 /** Cœur dans une pastille blanche ronde, posé sur une photo. */
 @Composable
-fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, size: Dp = 36.dp) {
+fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    val surface = MaterialTheme.colorScheme.surfaceContainerLowest
     FilledIconToggleButton(
         checked = isFavorite,
         onCheckedChange = { onToggle() },
         colors = IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = Color.White,
+            containerColor = surface.copy(alpha = 0.92f),
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContainerColor = Color.White,
+            checkedContainerColor = surface.copy(alpha = 0.92f),
             checkedContentColor = FavoriteRed,
         ),
         modifier = modifier.size(size),
@@ -145,14 +196,14 @@ fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier
         Icon(
             if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             contentDescription = if (isFavorite) "Retirer des favoris" else "Ajouter aux favoris",
-            modifier = Modifier.size(size * 0.55f).bounceWhenActivated(isFavorite),
+            modifier = Modifier.size(size * 0.5f).bounceWhenActivated(isFavorite),
         )
     }
 }
 
 /** Rouge des favoris (cœur), commun à toute l'application. */
 val FavoriteRed: Color
-    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    @Composable @ReadOnlyComposable
     get() = MaterialTheme.extraColors.favorite
 
 @Composable
@@ -174,17 +225,17 @@ private fun ImageBadge(
     }
 }
 
-/** Note compacte en pastille : « ★ 4,6 ». */
+/** Note compacte en pastille champagne : « ★ 4,6 ». */
 @Composable
 fun RatingPill(ratingAvg: Double, modifier: Modifier = Modifier) {
-    Surface(color = MaterialTheme.extraColors.warningContainer.copy(alpha = 0.6f), shape = CircleShape, modifier = modifier) {
+    Surface(color = MaterialTheme.extraColors.accentContainer, shape = CircleShape, modifier = modifier) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Star, contentDescription = null, tint = StarColor, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(2.dp))
             Text(
                 formatRating(ratingAvg),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.extraColors.onWarningContainer,
+                color = MaterialTheme.extraColors.onAccentContainer,
                 modifier = Modifier.semantics { contentDescription = "Note : ${formatRating(ratingAvg)} sur 5" },
             )
         }
@@ -197,18 +248,26 @@ fun ReasonChip(text: String, modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.extraColors.accentContainer,
         contentColor = MaterialTheme.extraColors.onAccentContainer,
-        shape = MaterialTheme.shapes.small,
+        shape = CircleShape,
         modifier = modifier,
     ) {
-        Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(12.dp))
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.extraColors.accent,
+                modifier = Modifier.size(14.dp),
+            )
             Spacer(Modifier.size(4.dp))
-            Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** Titre de section, avec action facultative à droite (« Tout voir »). */
+/**
+ * Titre de section en Fraunces, avec un court filet laiton dessous et une
+ * action facultative à droite (« Tout voir »).
+ */
 @Composable
 fun SectionHeader(
     title: String,
@@ -223,6 +282,13 @@ fun SectionHeader(
             subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .width(28.dp)
+                    .height(2.dp)
+                    .background(MaterialTheme.extraColors.accent, CircleShape),
+            )
         }
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) { Text(actionLabel) }
@@ -230,19 +296,19 @@ fun SectionHeader(
     }
 }
 
-/** Petite vignette ronde (logo) avec repli sur l'initiale. */
+/** Petite vignette (logo) avec repli sur l'initiale en Fraunces. */
 @Composable
 fun ShopLogo(logoUrl: String?, name: String, modifier: Modifier = Modifier) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.extraColors.accentContainer),
     ) {
         Text(
             name.take(1).uppercase(),
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.extraColors.onAccentContainer,
         )
         if (logoUrl != null) {
             AsyncImage(

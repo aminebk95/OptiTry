@@ -1,5 +1,13 @@
 package isimm.ing1x.projetsem.feature.catalog.ui.list
 
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.components.rememberEntranceTracker
+import isimm.ing1x.projetsem.core.ui.components.pressScale
+import isimm.ing1x.projetsem.core.ui.components.listEntrance
+import isimm.ing1x.projetsem.core.ui.components.FrameGridSkeleton
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,6 +99,7 @@ fun CatalogScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val favorites by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val entrance = rememberEntranceTracker()
     var showFilters by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.message) {
@@ -103,7 +112,7 @@ fun CatalogScreen(
     Scaffold(
         topBar = {
             PageHeader(
-                title = "Catalogue",
+                title = "Nos montures",
                 subtitle = if (state.isLoading) "Recherche…"
                 else "${state.results.size} monture${if (state.results.size > 1) "s" else ""}",
                 action = { SortButton(state.filters.sort, viewModel::onSortChange) },
@@ -115,7 +124,7 @@ fun CatalogScreen(
         Column(Modifier.padding(padding).fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.md, vertical = MaterialTheme.spacing.xs),
             ) {
                 // Recherche en pilule blanche, sans bordure (même style que l'accueil).
                 TextField(
@@ -138,9 +147,11 @@ fun CatalogScreen(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                     ),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(MaterialTheme.spacing.sm))
                 FiltersButton(state.filters.activeCount) { showFilters = true }
             }
             QuickFilters(
@@ -148,30 +159,37 @@ fun CatalogScreen(
                 onToggleFaceMatch = viewModel::toggleFaceMatch,
                 onToggleShape = { shape -> viewModel.setFilters(state.filters.copy(shapes = state.filters.shapes.toggle(shape))) },
             )
-            if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+            // Premier chargement : squelettes ; nouvelle recherche : fin filet de progression.
+            if (state.isLoading && state.results.isNotEmpty()) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.md))
+            } else {
+                Spacer(Modifier.height(MaterialTheme.spacing.xxs))
+            }
 
             Box(Modifier.weight(1f)) {
                 when {
                     state.error != null -> ErrorView(state.error!!, onRetry = viewModel::retry)
+                    state.isLoading && state.results.isEmpty() -> FrameGridSkeleton()
                     !state.isLoading && state.results.isEmpty() -> EmptyView(
-                        title = "Aucune monture trouvée",
-                        message = "Essayez d'autres mots-clés ou retirez des filtres.",
+                        title = "Rien en vitrine… pour l'instant",
+                        message = "Aucune monture ne correspond. Essayez d'autres mots-clés ou retirez des filtres.",
                         icon = Icons.Outlined.SearchOff,
                         actionLabel = if (state.filters.activeCount > 0) "Retirer les filtres" else null,
                         onAction = { viewModel.setFilters(state.filters.cleared()) },
                     )
                     else -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(160.dp),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(MaterialTheme.spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
                     ) {
-                        items(state.results, key = { it.id }) { card ->
+                        itemsIndexed(state.results, key = { _, card -> card.id }) { index, card ->
                             FrameCardView(
                                 card = card,
                                 isFavorite = card.id in favorites,
                                 onClick = { onOpenFrame(card.id) },
                                 onToggleFavorite = { viewModel.toggleFavorite(card.id) },
+                                modifier = Modifier.listEntrance(entrance, card.id, index),
                             )
                         }
                     }
@@ -269,7 +287,11 @@ private fun FiltersSheet(
     // Borne haute du curseur de prix, arrondie à la cinquantaine supérieure.
     val priceCeiling = (ceil(options.maxPrice.coerceAtLeast(100.0) / 50.0) * 50.0).toFloat()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -377,7 +399,12 @@ private fun FiltersSheet(
             }
 
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            Button(onClick = { onApply(draft) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            val applyInteraction = remember { MutableInteractionSource() }
+            Button(
+                onClick = { onApply(draft) },
+                interactionSource = applyInteraction,
+                modifier = Modifier.fillMaxWidth().height(52.dp).pressScale(applyInteraction),
+            ) {
                 Text("Afficher les résultats")
             }
             Spacer(Modifier.height(16.dp))

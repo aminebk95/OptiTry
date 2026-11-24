@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.feature.orders.ui.checkout
 
+import isimm.ing1x.projetsem.core.ui.components.ListSkeleton
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.fadeInUp
 import isimm.ing1x.projetsem.core.ui.components.popIn
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +71,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.orders.domain.model.DeliveryMode
 import isimm.ing1x.projetsem.feature.orders.domain.model.PaymentMethod
@@ -130,7 +131,7 @@ fun CheckoutScreen(
                 onToggleFavorite = viewModel::toggleFavorite,
                 modifier = modifier,
             )
-            state.isLoading -> LoadingView(modifier)
+            state.isLoading -> ListSkeleton(modifier, rows = 3)
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = viewModel::load)
             else -> CheckoutForm(state, viewModel, modifier)
         }
@@ -241,8 +242,8 @@ private fun CheckoutForm(state: CheckoutUiState, viewModel: CheckoutViewModel, m
         BrandCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Total à régler", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                    Text(formatPrice(state.summary.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    Text("Total à régler", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.extraColors.onBrandMuted)
+                    Text(formatPrice(state.summary.total), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.extraColors.onBrand)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -425,7 +426,7 @@ private fun ConfirmationView(
 @Composable
 private fun Choice(selected: Boolean, icon: ImageVector, title: String, subtitle: String, enabled: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.small
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

@@ -1,5 +1,8 @@
 package isimm.ing1x.projetsem.feature.dashboard.ui
 
+import isimm.ing1x.projetsem.core.ui.components.ListSkeleton
+import isimm.ing1x.projetsem.core.ui.components.softShadow
+import isimm.ing1x.projetsem.core.ui.components.brandGradient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -64,11 +67,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import isimm.ing1x.projetsem.core.ui.components.BrandNavy
-import isimm.ing1x.projetsem.core.ui.components.BrandNavyLight
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.ui.components.RoundIconButton
 import isimm.ing1x.projetsem.core.ui.components.UserAvatar
 import isimm.ing1x.projetsem.core.ui.components.animateFromZero
@@ -113,7 +113,7 @@ fun DashboardScreen(
         val modifier = Modifier.padding(padding)
         val stats = state.stats
         when {
-            state.isLoading -> LoadingView(modifier)
+            state.isLoading -> ListSkeleton(modifier, rows = 4)
             state.error != null && stats == null -> ErrorView(state.error!!, modifier, onRetry = { viewModel.load() })
             state.noShop -> Column(modifier) {
                 // L'en-tête reste visible : l'avatar mène au profil (déconnexion).
@@ -266,7 +266,7 @@ private data class QuickAction(val label: String, val icon: ImageVector, val onC
  */
 @Composable
 private fun RevenueCard(stats: ShopStats, actions: List<QuickAction>, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = MaterialTheme.shapes.large
     // Hauteur des actions sous la carte : moitié du rond + espace + libellé.
     val actionsOverflow = ActionSize / 2 + 28.dp
     Box(modifier.fillMaxWidth()) {
@@ -274,22 +274,22 @@ private fun RevenueCard(stats: ShopStats, actions: List<QuickAction>, modifier: 
             Modifier
                 .padding(bottom = actionsOverflow)
                 .fillMaxWidth()
-                .shadow(20.dp, shape, ambientColor = BrandNavy.copy(alpha = 0.35f), spotColor = BrandNavy.copy(alpha = 0.35f))
-                .background(Brush.linearGradient(listOf(BrandNavy, BrandNavyLight)), shape),
+                .softShadow(shape, elevation = 20.dp, alpha = 0.3f)
+                .background(brandGradient(), shape),
         ) {
             RevenueWave(Modifier.matchParentSize().clip(shape))
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp + ActionSize / 2)) {
-                Text("Chiffre d'affaires", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+                Text("Chiffre d'affaires", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.extraColors.onBrandMuted)
                 Spacer(Modifier.height(4.dp))
-                Text(formatPrice(stats.revenue), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Text(formatPrice(stats.revenue), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.extraColors.onBrand)
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "${stats.itemsSold} article(s) vendu(s) · commandes livrées",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
+                    color = MaterialTheme.extraColors.onBrand,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f))
+                        .background(MaterialTheme.extraColors.brandGlass)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
@@ -308,6 +308,7 @@ private fun RevenueCard(stats: ShopStats, actions: List<QuickAction>, modifier: 
 /** Courbe montante discrète, comme un graphique de ventes stylisé. */
 @Composable
 private fun RevenueWave(modifier: Modifier = Modifier) {
+    val gold = MaterialTheme.extraColors.brandGold
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -316,8 +317,8 @@ private fun RevenueWave(modifier: Modifier = Modifier) {
             cubicTo(w * 0.50f, h * 0.70f, w * 0.55f, h * 0.45f, w * 0.68f, h * 0.48f)
             cubicTo(w * 0.80f, h * 0.51f, w * 0.85f, h * 0.22f, w * 1.02f, h * 0.18f)
         }
-        drawPath(path, Color.White.copy(alpha = 0.22f), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-        drawCircle(Color.White.copy(alpha = 0.5f), radius = 4.dp.toPx(), center = Offset(w * 0.68f, h * 0.48f))
+        drawPath(path, gold.copy(alpha = 0.35f), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+        drawCircle(gold, radius = 4.dp.toPx(), center = Offset(w * 0.68f, h * 0.48f))
     }
 }
 
@@ -327,7 +328,7 @@ private fun QuickActionButton(action: QuickAction) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(80.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = action.onClick)
             .clearAndSetSemantics {
                 contentDescription = if (action.badge > 0) "${action.label}, ${action.badge} à traiter" else action.label
@@ -338,7 +339,7 @@ private fun QuickActionButton(action: QuickAction) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(ActionSize)
-                    .shadow(8.dp, CircleShape, ambientColor = BrandNavy.copy(alpha = 0.25f), spotColor = BrandNavy.copy(alpha = 0.25f))
+                    .softShadow(CircleShape, elevation = 8.dp, alpha = 0.25f)
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape),
             ) {
                 Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -514,7 +515,7 @@ private fun WhiteCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(padding), content = content)

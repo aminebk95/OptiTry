@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.frames.ui.list
 
+import isimm.ing1x.projetsem.core.ui.components.ListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,7 +47,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.frames.domain.model.Frame
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
@@ -80,7 +80,7 @@ fun ShopFramesScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when (val s = state) {
-            ShopFramesUiState.Loading -> LoadingView(modifier)
+            ShopFramesUiState.Loading -> ListSkeleton(modifier)
             is ShopFramesUiState.Error -> ErrorView(s.message, modifier, onRetry = viewModel::load)
             ShopFramesUiState.NoShop -> EmptyView(
                 title = "Créez d'abord votre boutique",
@@ -92,7 +92,7 @@ fun ShopFramesScreen(
             )
             is ShopFramesUiState.Content -> if (s.frames.isEmpty()) {
                 EmptyView(
-                    title = "Aucun article",
+                    title = "Votre vitrine est vide",
                     message = "Ajoutez votre première monture : photos, prix, mesures et modèle 3D pour l'essayage.",
                     icon = Icons.Outlined.Inventory2,
                     actionLabel = "Ajouter une monture",
@@ -122,7 +122,7 @@ private fun FrameRow(frame: Frame, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -130,7 +130,7 @@ private fun FrameRow(frame: Frame, onClick: () -> Unit) {
                 imageUrl = frame.thumbnailUrl,
                 shape = frame.shape,
                 contentDescription = frame.displayName,
-                modifier = Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.size(84.dp).clip(MaterialTheme.shapes.small),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -193,7 +193,7 @@ private fun StockOverview(frames: List<Frame>) {
 private fun MiniTile(label: String, value: Int, icon: ImageVector, iconColors: Pair<Color, Color>, modifier: Modifier) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier,
     ) {
         Column(Modifier.padding(16.dp)) {

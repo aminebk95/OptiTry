@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.feature.frames.ui.glassesscan
 
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
+import androidx.compose.runtime.ReadOnlyComposable
 import android.util.Log
 import android.util.Size as CameraSize
 import androidx.activity.compose.BackHandler
@@ -103,8 +105,10 @@ import kotlin.math.roundToInt
 
 private const val TAG = "GlassesScanScreen"
 
-/** Cyan du cadre de détection (comme le cadre de page de CamScanner). */
-private val ScanCyan = Color(0xFF00E5FF)
+/** Cyan du cadre de détection (comme le cadre de page de CamScanner), lu dans le thème. */
+private val ScanCyan: Color
+    @Composable @ReadOnlyComposable
+    get() = MaterialTheme.extraColors.scanAccent
 
 /** Rayon dessiné et rayon de prise des poignées. */
 private val HANDLE_RADIUS = 9.dp
@@ -175,7 +179,7 @@ private fun CameraContent(state: GlassesScanUiState, viewModel: GlassesScanViewM
         uri?.let(viewModel::onGalleryPicked)
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.extraColors.media)) {
         if (camera.granted) {
             BackCameraPreview(imageCapture, Modifier.fillMaxSize())
         } else {
@@ -193,7 +197,7 @@ private fun CameraContent(state: GlassesScanUiState, viewModel: GlassesScanViewM
         FilledIconButton(
             onClick = onBack,
             enabled = !processing,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = BrandNavy),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.extraColors.onMedia, contentColor = BrandNavy),
             modifier = Modifier.statusBarsPadding().padding(16.dp).size(48.dp),
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
 
@@ -202,7 +206,7 @@ private fun CameraContent(state: GlassesScanUiState, viewModel: GlassesScanViewM
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
         ) {
@@ -283,7 +287,7 @@ private fun CameraStatusLine(state: GlassesScanUiState, cameraOn: Boolean) {
 
 @Composable
 private fun ShutterButton(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
-    val ring = if (enabled) BrandNavy else MaterialTheme.colorScheme.outlineVariant
+    val ring = if (enabled) MaterialTheme.extraColors.brandGold else MaterialTheme.colorScheme.outlineVariant
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -295,7 +299,7 @@ private fun ShutterButton(enabled: Boolean, busy: Boolean, onClick: () -> Unit) 
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Photographier la lunette" },
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 3.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.extraColors.onBrand, strokeWidth = 3.dp)
     }
 }
 
@@ -345,14 +349,14 @@ private fun EditorContent(state: GlassesScanUiState, viewModel: GlassesScanViewM
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.extraColors.media)) {
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text("Ajustez le cadre", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text("Ajustez le cadre", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.extraColors.onMedia)
                 Text(
                     "Tirez les poignées pour redimensionner, glissez à l'intérieur pour déplacer.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = MaterialTheme.extraColors.onMediaMuted,
                 )
             }
             BoxEditor(
@@ -366,7 +370,7 @@ private fun EditorContent(state: GlassesScanUiState, viewModel: GlassesScanViewM
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF111418))
+                    .background(MaterialTheme.extraColors.mediaGlass)
                     .navigationBarsPadding()
                     .padding(vertical = 10.dp),
             ) {
@@ -417,6 +421,9 @@ private fun BoxEditor(
     val currentBox by rememberUpdatedState(box)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentEnabled by rememberUpdatedState(enabled)
+    val accent = ScanCyan
+    val handleFill = MaterialTheme.extraColors.onMedia
+    val veil = MaterialTheme.extraColors.mediaVeil
 
     Canvas(
         modifier
@@ -460,20 +467,19 @@ private fun BoxEditor(
             dstSize = IntSize(imageRect.width.roundToInt(), imageRect.height.roundToInt()),
         )
         val r = fit.toScreen(box)
-        dimOutside(imageRect, r)
-        drawRect(ScanCyan, topLeft = r.topLeft, size = r.size, style = Stroke(2.dp.toPx()))
+        dimOutside(imageRect, r, veil)
+        drawRect(accent, topLeft = r.topLeft, size = r.size, style = Stroke(2.dp.toPx()))
         BoxHandle.entries.forEach { handle ->
             val (hx, hy) = CropBoxGeometry.handlePosition(box, handle) ?: return@forEach
             val center = fit.toScreen(hx, hy)
-            drawCircle(Color.White, radius = HANDLE_RADIUS.toPx(), center = center)
-            drawCircle(ScanCyan, radius = HANDLE_RADIUS.toPx() - 2.5.dp.toPx(), center = center)
+            drawCircle(handleFill, radius = HANDLE_RADIUS.toPx(), center = center)
+            drawCircle(accent, radius = HANDLE_RADIUS.toPx() - 2.5.dp.toPx(), center = center)
         }
     }
 }
 
 /** Voile sombre sur la photo, sauf dans le cadre (4 bandes autour). */
-private fun DrawScope.dimOutside(image: Rect, box: Rect) {
-    val veil = Color.Black.copy(alpha = 0.6f)
+private fun DrawScope.dimOutside(image: Rect, box: Rect, veil: Color) {
     drawRect(veil, Offset(image.left, image.top), Size(image.width, box.top - image.top))
     drawRect(veil, Offset(image.left, box.bottom), Size(image.width, image.bottom - box.bottom))
     drawRect(veil, Offset(image.left, box.top), Size(box.left - image.left, box.height))
@@ -489,14 +495,14 @@ private fun BarAction(
     highlighted: Boolean = false,
 ) {
     val tint = when {
-        !enabled -> Color.White.copy(alpha = 0.35f)
+        !enabled -> MaterialTheme.extraColors.onMedia.copy(alpha = 0.35f)
         highlighted -> ScanCyan
-        else -> Color.White
+        else -> MaterialTheme.extraColors.onMedia
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.small)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .width(76.dp),
@@ -515,7 +521,7 @@ private fun BarAction(
 private fun PreviewDialog(preview: android.graphics.Bitmap, onDismiss: () -> Unit, onValidate: () -> Unit) {
     val image = remember(preview) { preview.asImageBitmap() }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(Modifier.padding(20.dp)) {
                 Text("Aperçu sans fond", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -530,7 +536,7 @@ private fun PreviewDialog(preview: android.graphics.Bitmap, onDismiss: () -> Uni
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .aspectRatio((image.width.toFloat() / image.height).coerceIn(0.5f, 3f))
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(MaterialTheme.shapes.small),
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
@@ -538,7 +544,7 @@ private fun PreviewDialog(preview: android.graphics.Bitmap, onDismiss: () -> Uni
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = onValidate,
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy, contentColor = MaterialTheme.extraColors.onBrand),
                     ) { Text("Valider") }
                 }
             }
@@ -549,10 +555,10 @@ private fun PreviewDialog(preview: android.graphics.Bitmap, onDismiss: () -> Uni
 /** Image centrée sur un damier gris / blanc (transparence visible). */
 @Composable
 private fun Checkerboard(image: ImageBitmap, modifier: Modifier = Modifier) {
+    val light = MaterialTheme.colorScheme.surfaceContainerLowest
+    val dark = MaterialTheme.colorScheme.surfaceContainerHighest
     Canvas(modifier.semantics { contentDescription = "Aperçu de la lunette sans fond" }) {
         val cell = 10.dp.toPx()
-        val light = Color(0xFFFFFFFF)
-        val dark = Color(0xFFDADDE2)
         drawRect(light)
         var row = 0
         var y = 0f
@@ -583,20 +589,20 @@ private fun BusyOverlay(message: String, detail: String? = null) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
+            .background(MaterialTheme.extraColors.mediaVeil)
             // Bloque les touches pendant le traitement.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(color = ScanCyan)
             Spacer(Modifier.height(16.dp))
-            Text(message, style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Text(message, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.extraColors.onMedia)
             if (detail != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     detail,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = MaterialTheme.extraColors.onMediaMuted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )

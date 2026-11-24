@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.feature.cart.ui
 
+import isimm.ing1x.projetsem.core.ui.components.ListSkeleton
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +63,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.util.formatPrice
 import isimm.ing1x.projetsem.feature.cart.domain.CartCalculator
 import isimm.ing1x.projetsem.feature.cart.domain.model.CartIssue
@@ -104,11 +105,11 @@ fun CartScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when {
-            state.isLoading -> LoadingView(modifier)
+            state.isLoading -> ListSkeleton(modifier, rows = 3)
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = viewModel::load)
             summary.isEmpty -> EmptyView(
-                title = "Votre panier est vide",
-                message = "Essayez des montures virtuellement, puis ajoutez vos préférées au panier.",
+                title = "Votre panier attend sa première paire",
+                message = "Essayez des montures dans le miroir virtuel, puis ajoutez vos préférées ici.",
                 icon = Icons.Outlined.ShoppingCart,
                 actionLabel = "Parcourir le catalogue",
                 onAction = onBrowse,
@@ -202,7 +203,7 @@ private fun CartLineRow(
             line.displayName,
             Modifier
                 .size(84.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .clickable(onClickLabel = "Voir l'article", onClick = onOpen),
         )
@@ -308,9 +309,9 @@ private fun CheckoutBar(summary: CartSummary, onCheckout: () -> Unit) {
                 Text(
                     "Total · ${summary.itemCount} article${if (summary.itemCount > 1) "s" else ""}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = MaterialTheme.extraColors.onBrandMuted,
                 )
-                Text(formatPrice(summary.total), style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                Text(formatPrice(summary.total), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.extraColors.onBrand)
             }
             if (summary.orderCount > 1) WhitePill("${summary.orderCount} commandes")
         }

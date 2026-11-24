@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.orders.ui.list
 
+import isimm.ing1x.projetsem.core.ui.components.ListSkeleton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,7 +35,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import isimm.ing1x.projetsem.core.di.appContainer
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.util.AppError
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
 import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
@@ -137,7 +137,7 @@ fun OrdersListScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when {
-            state.isLoading -> LoadingView(modifier)
+            state.isLoading -> ListSkeleton(modifier)
             state.error != null -> ErrorView(state.error!!, modifier, onRetry = { viewModel.load() })
             else -> Column(modifier) {
                 if (asShop) {
@@ -152,7 +152,7 @@ fun OrdersListScreen(
                 PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = { viewModel.load(isRefresh = true) }) {
                     if (state.visibleOrders.isEmpty()) {
                         EmptyView(
-                            title = if (asShop) "Aucune commande ici" else "Aucune commande",
+                            title = if (asShop) "Rien à traiter pour l'instant" else "Pas encore de commande",
                             message = if (asShop) "Les nouvelles commandes de vos clients apparaîtront dans « À traiter »."
                             else "Vos commandes et leur suivi apparaîtront ici.",
                             icon = Icons.AutoMirrored.Outlined.ReceiptLong,
@@ -166,7 +166,7 @@ fun OrdersListScreen(
                                 Card(
                                     onClick = { onOpenOrder(order.id) },
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                 ) {
                                     Column(Modifier.padding(20.dp)) { OrderSummaryContent(order, showClient = asShop) }
                                 }

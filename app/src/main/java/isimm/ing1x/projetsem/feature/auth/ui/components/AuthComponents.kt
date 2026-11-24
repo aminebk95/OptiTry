@@ -1,5 +1,14 @@
 package isimm.ing1x.projetsem.feature.auth.ui.components
 
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
+import isimm.ing1x.projetsem.core.ui.components.softShadow
+import isimm.ing1x.projetsem.core.ui.components.popIn
+import isimm.ing1x.projetsem.core.ui.components.fadeInUp
+import isimm.ing1x.projetsem.core.ui.components.brandGradient
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -57,15 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import isimm.ing1x.projetsem.R
 
-/** Bleu marine du logo : fond du bandeau, identique en mode clair et sombre. */
-private val BrandNavy = Color(0xFF021769)
-private val OnBrand = Color.White
-private val OnBrandSoft = Color.White.copy(alpha = 0.8f)
-
 /**
- * Mise en page des écrans d'authentification : un bandeau bleu marine (le fond
- * du logo) qui porte la marque et le titre, puis une carte blanche qui le
- * chevauche et contient le formulaire.
+ * Mise en page des écrans d'authentification : un bandeau marine en dégradé
+ * (filigrane de deux verres champagne) qui porte la marque et le titre, puis
+ * une carte blanche qui le chevauche et contient le formulaire.
  */
 @Composable
 fun AuthLayout(
@@ -77,6 +81,8 @@ fun AuthLayout(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     LightStatusBarIcons()
+    val extra = MaterialTheme.extraColors
+    val gold = extra.brandGold
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -90,14 +96,21 @@ fun AuthLayout(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BrandNavy, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                .background(brandGradient(), RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
+                .drawBehind {
+                    // Filigrane « lunettes » : deux grands verres champagne très discrets.
+                    val r = size.width * 0.34f
+                    val stroke = Stroke(1.dp.toPx())
+                    drawCircle(gold.copy(alpha = 0.14f), r, Offset(size.width * 0.12f, size.height * 0.2f), style = stroke)
+                    drawCircle(gold.copy(alpha = 0.10f), r, Offset(size.width * 0.92f, size.height * 0.3f), style = stroke)
+                }
                 .statusBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, bottom = 72.dp),
         ) {
             if (onBack != null) {
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = OnBrand)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = extra.onBrand)
                     }
                 }
             } else {
@@ -107,20 +120,21 @@ fun AuthLayout(
                 Image(
                     painterResource(R.drawable.optitry_glyph),
                     contentDescription = "OptiTry",
-                    modifier = Modifier.size(88.dp),
+                    modifier = Modifier.size(88.dp).popIn(),
                 )
-                Spacer(Modifier.height(8.dp))
-                Text("OptiTry", style = MaterialTheme.typography.titleMedium, color = OnBrand)
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(MaterialTheme.spacing.xs))
+                Text("OptiTry", style = MaterialTheme.typography.headlineSmall, color = extra.onBrand, modifier = Modifier.fadeInUp(120))
+                Text("MAISON D'OPTIQUE", style = MaterialTheme.typography.labelSmall, color = gold, modifier = Modifier.fadeInUp(180))
+                Spacer(Modifier.height(MaterialTheme.spacing.lg))
             }
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = OnBrand, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = OnBrandSoft, textAlign = TextAlign.Center)
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = extra.onBrand, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(MaterialTheme.spacing.xs))
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = extra.onBrandMuted, textAlign = TextAlign.Center)
             bandExtra()
         }
 
         // --- Carte du formulaire, qui remonte sur le bandeau ---
-        val cardShape = RoundedCornerShape(24.dp)
+        val cardShape = MaterialTheme.shapes.medium
         Column(
             modifier = Modifier
                 .offset(y = (-48).dp)
@@ -128,7 +142,7 @@ fun AuthLayout(
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 // Ombre douce teintée de marine (jamais de gris pur).
-                .shadow(24.dp, cardShape, ambientColor = BrandNavy.copy(alpha = 0.2f), spotColor = BrandNavy.copy(alpha = 0.2f))
+                .softShadow(cardShape, elevation = 24.dp, alpha = 0.2f)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest, cardShape)
                 .padding(24.dp),
             content = content,
@@ -195,12 +209,13 @@ private fun Highlight(icon: ImageVector, label: String) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(40.dp)
-                .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                .background(MaterialTheme.extraColors.brandGlass, CircleShape)
+                .border(1.dp, MaterialTheme.extraColors.brandGold.copy(alpha = 0.4f), CircleShape),
         ) {
-            Icon(icon, contentDescription = null, tint = OnBrand, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.extraColors.brandGold, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = OnBrandSoft)
+        Spacer(Modifier.height(MaterialTheme.spacing.xs))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.extraColors.onBrandMuted)
     }
 }
 
@@ -259,6 +274,7 @@ fun GoogleButton(onClick: () -> Unit, isLoading: Boolean, enabled: Boolean) {
     }
 }
 
+// Couleurs officielles du logo Google (charte imposée par Google, hors thème).
 private val GoogleBlue = Color(0xFF4285F4)
 private val GoogleGreen = Color(0xFF34A853)
 private val GoogleYellow = Color(0xFFFBBC05)

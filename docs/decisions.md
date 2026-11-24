@@ -539,3 +539,7 @@ Remplace la palette et la typographie de D25 (les rôles de couleur restent les 
   montures (option A : le ViewModel ne connaît qu'une monture).
 - **Résultat de forme du visage** : « Visage ovale » en grand, silhouette de la forme tracée
   en champagne, « Ces montures vous vont bien » + formes conseillées en puces dorées.
+- **Reste de l'application** : connexion (bandeau en dégradé, filigrane de verres, marque en
+  Fraunces), panier / commande / commandes / tableau de bord / profil (bandeaux marine lus
+  dans le thème, squelettes), écrans caméra de l'opticien (jetons `media*`, `scanAccent`).
+  Plus aucune couleur en dur hors du thème, sauf les 4 couleurs officielles du logo Google.

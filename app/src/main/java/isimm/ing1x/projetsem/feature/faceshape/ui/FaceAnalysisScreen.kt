@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.faceshape.ui
 
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import isimm.ing1x.projetsem.core.ui.components.animateFromZero
 import isimm.ing1x.projetsem.core.ui.components.fadeInUp
 import isimm.ing1x.projetsem.core.ui.components.popIn
@@ -89,8 +90,8 @@ fun FaceAnalysisScreen(
         }
     }
 
-    Scaffold(containerColor = Color.Black, snackbarHost = { SnackbarHost(snackbar) }) { _ ->
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Scaffold(containerColor = MaterialTheme.extraColors.media, snackbarHost = { SnackbarHost(snackbar) }) { _ ->
+        Box(Modifier.fillMaxSize().background(MaterialTheme.extraColors.media)) {
             if (!camera.granted) {
                 Surface {
                     CameraPermissionView(
@@ -109,7 +110,7 @@ fun FaceAnalysisScreen(
                     modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                 )
                 if (state.isSaving) {
-                    CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+                    CircularProgressIndicator(Modifier.align(Alignment.Center), color = MaterialTheme.extraColors.onMedia)
                 }
                 state.result?.let { result ->
                     ResultView(
@@ -123,7 +124,7 @@ fun FaceAnalysisScreen(
             if (state.result == null) {
                 IconButton(
                     onClick = onBack,
-                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.45f), contentColor = Color.White),
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.extraColors.mediaGlass, contentColor = MaterialTheme.extraColors.onMedia),
                     modifier = Modifier.statusBarsPadding().padding(8.dp),
                 ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
             }

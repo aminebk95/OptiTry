@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.frames.ui.edit
 
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -387,8 +388,8 @@ private fun ScannedPhotoPreview(path: String, modifier: Modifier = Modifier) {
 @Composable
 private fun PhotoCornerButton(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        color = Color.Black.copy(alpha = 0.55f),
-        contentColor = Color.White,
+        color = MaterialTheme.extraColors.mediaGlass,
+        contentColor = MaterialTheme.extraColors.onMedia,
         shape = CircleShape,
         modifier = modifier
             .padding(4.dp)

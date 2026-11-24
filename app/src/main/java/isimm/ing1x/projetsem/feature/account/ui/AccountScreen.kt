@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.feature.account.ui
 
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.components.brandGradient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -70,8 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import isimm.ing1x.projetsem.core.ui.components.BrandNavy
-import isimm.ing1x.projetsem.core.ui.components.BrandNavyLight
 import isimm.ing1x.projetsem.core.ui.components.CardShape
 import isimm.ing1x.projetsem.core.ui.components.FieldShape
 import isimm.ing1x.projetsem.core.ui.components.IconCircle
@@ -283,12 +283,12 @@ private fun Header(onBack: (() -> Unit)?, onSignOut: () -> Unit, height: android
         Modifier
             .fillMaxWidth()
             .height(height)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(BrandNavy, BrandNavyLight))),
+            .background(brandGradient()),
     ) {
-        // Quadrillage léger, comme sur la maquette.
+        // Quadrillage léger, teinté champagne.
+        val line = MaterialTheme.extraColors.brandGold.copy(alpha = 0.08f)
         Canvas(Modifier.matchParentSize()) {
             val step = 28.dp.toPx()
-            val line = Color.White.copy(alpha = 0.06f)
             var x = 0f
             while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, size.height), 1f); x += step }
             var y = 0f
@@ -302,7 +302,7 @@ private fun Header(onBack: (() -> Unit)?, onSignOut: () -> Unit, height: android
                 HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
                 Spacer(Modifier.width(12.dp))
             }
-            Text("Mon profil", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
+            Text("Mon profil", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.extraColors.onBrand, modifier = Modifier.weight(1f))
             HeaderButton(Icons.AutoMirrored.Outlined.Logout, "Se déconnecter", onSignOut)
         }
     }
@@ -313,10 +313,10 @@ private fun HeaderButton(icon: ImageVector, label: String, onClick: () -> Unit) 
     FilledIconButton(
         onClick = onClick,
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = Color.White.copy(alpha = 0.15f),
-            contentColor = Color.White,
+            containerColor = MaterialTheme.extraColors.brandGlass,
+            contentColor = MaterialTheme.extraColors.onBrand,
         ),
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(MaterialTheme.spacing.touch),
     ) { Icon(icon, contentDescription = label) }
 }
 
@@ -347,7 +347,7 @@ private fun ContactLine(icon: ImageVector, text: String, highlighted: Boolean = 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.small)
             .let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
@@ -401,7 +401,7 @@ private fun MenuRow(
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = c.surfaceContainerLowest),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {

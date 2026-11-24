@@ -1,5 +1,7 @@
 package isimm.ing1x.projetsem.feature.orders.ui.detail
 
+import isimm.ing1x.projetsem.core.ui.components.ListSkeleton
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -68,7 +70,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
 import isimm.ing1x.projetsem.core.ui.components.LoadingButton
-import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.core.util.MapsLauncher
 import isimm.ing1x.projetsem.core.util.formatDate
 import isimm.ing1x.projetsem.core.util.formatPrice
@@ -140,7 +141,7 @@ fun OrderDetailScreen(
     ) { padding ->
         val modifier = Modifier.padding(padding)
         when {
-            state.isLoading -> LoadingView(modifier)
+            state.isLoading -> ListSkeleton(modifier, rows = 4)
             state.error != null && order == null -> ErrorView(state.error!!, modifier, onRetry = viewModel::load)
             order != null -> Column(
                 modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -377,11 +378,11 @@ private fun SummaryCard(order: Order) {
     val count = order.items.sumOf { it.quantity }
     BrandCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Total", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.weight(1f))
+            Text("Total", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.extraColors.onBrandMuted, modifier = Modifier.weight(1f))
             OrderStatusChip(order.status)
         }
         Spacer(Modifier.height(4.dp))
-        Text(formatPrice(order.total), style = MaterialTheme.typography.displaySmall, color = Color.White)
+        Text(formatPrice(order.total), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.extraColors.onBrand)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WhitePill("$count article(s)")

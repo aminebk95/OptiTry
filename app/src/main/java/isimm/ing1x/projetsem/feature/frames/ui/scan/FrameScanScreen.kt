@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.frames.ui.scan
 
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -94,23 +95,23 @@ fun FrameScanScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = if (state.isAutoRunning) 0.7f else 0.45f))
+                            .background(MaterialTheme.extraColors.mediaVeil.copy(alpha = if (state.isAutoRunning) 0.7f else 0.45f))
                             // Mode automatique : la page travaille seule, pas de touche.
                             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-                            CircularProgressIndicator(color = Color.White)
+                            CircularProgressIndicator(color = MaterialTheme.extraColors.onMedia)
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 if (state.isUploading) "Envoi du modèle 3D…" else "Création du modèle 3D pour l'essayage virtuel…",
-                                color = Color.White,
+                                color = MaterialTheme.extraColors.onMedia,
                                 textAlign = TextAlign.Center,
                             )
                             if (state.isAutoRunning && !state.isUploading) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     "À partir de la photo scannée et des mesures de l'article.",
-                                    color = Color.White.copy(alpha = 0.75f),
+                                    color = MaterialTheme.extraColors.onMediaMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center,
                                 )

@@ -504,3 +504,26 @@ de l'essayage** : l'image du catalogue est exactement ce que le client essaie.
   ignorait la couleur (Marina « Bleu » s'affichait noire). `GlassesConfig.frameMaterials`
   désigne les matériaux de la monture (modèle titane) ; le modèle noir, à texture
   unique, n'est proposé qu'en noir.
+
+## 14. Refonte visuelle « OptiTry Maison »
+
+### D28 — Identité de boutique d'opticien haut de gamme
+Remplace la palette et la typographie de D25 (les rôles de couleur restent les mêmes).
+- **Palette** : marine du logo + champagne/laiton (couleur des montures métal) sur un fond
+  ivoire « porcelaine » ; thème sombre « encre de nuit » bleutée. Rôle `accent` = laiton
+  (texte) / champagne (fonds). Nouveaux jetons `extraColors` : `brand*` (bandeaux marine),
+  `media*` (écrans caméra), `star`, `favorite`, `halo`, `shadow`. Contraste AA vérifié.
+- **Polices** (SIL OFL, intégrées dans `res/font`, environ 1,4 Mo, sans téléchargement) :
+  Fraunces pour les titres, les chiffres héros et les noms de monture (`ProductNameStyle`) ;
+  Inter pour le texte, les prix et les boutons. Choisie par l'utilisateur sur des aperçus
+  comparatifs (écartées : Bodoni Moda + Albert Sans, Playfair Display + DM Sans,
+  Cormorant Garamond + Manrope, Sora + Inter).
+- **Formes** : cartes 24 dp, panneaux et bandeaux 32 dp, pilules pour ce qui se touche ;
+  `MaterialTheme.spacing` (grille de 4 dp) pour les marges.
+- **Signature** : halo « verre » derrière les montures, motif « double cercle » (lunettes)
+  dans les états vides / erreurs / chargement, ombres douces teintées sur les seuls
+  éléments héros.
+- **Animations** : axe partagé horizontal entre écrans, fondu entre onglets, entrée en
+  cascade jouée une seule fois par carte, appui « tassé » avec rebond, squelettes
+  lumineux pendant les chargements. Toutes neutralisées si l'utilisateur a désactivé les
+  animations d'Android.

@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
 /** Coins des champs : accordés aux cartes (24 dp) et aux boutons (pilule). */
-val FieldShape = RoundedCornerShape(12.dp)
+val FieldShape: androidx.compose.ui.graphics.Shape
+    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.shapes.small
 
 /** Champ texte avec icône et message d'erreur sous le champ. */
 @Composable
@@ -114,10 +116,12 @@ fun LoadingButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled && !isLoading,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        interactionSource = interaction,
+        modifier = modifier.fillMaxWidth().height(52.dp).pressScale(interaction),
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (isLoading) {

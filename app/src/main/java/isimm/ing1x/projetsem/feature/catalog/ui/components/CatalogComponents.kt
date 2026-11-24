@@ -151,7 +151,9 @@ fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier
 }
 
 /** Rouge des favoris (cœur), commun à toute l'application. */
-val FavoriteRed = Color(0xFFD1495B)
+val FavoriteRed: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = MaterialTheme.extraColors.favorite
 
 @Composable
 private fun ImageBadge(

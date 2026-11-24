@@ -1,5 +1,9 @@
 package isimm.ing1x.projetsem.core.navigation
 
+import isimm.ing1x.projetsem.core.ui.components.softShadow
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
+import androidx.compose.foundation.border
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,6 +81,7 @@ fun TabsScaffold(
     centerAction: CenterAction? = null,
     builder: NavGraphBuilder.(NavHostController) -> Unit,
 ) {
+    val tabRoutes = remember(tabs) { tabs.map { it.route } }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     // Barre visible seulement sur les écrans principaux (onglets) : les écrans
@@ -114,6 +119,10 @@ fun TabsScaffold(
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            enterTransition = { screenEnter(tabRoutes) },
+            exitTransition = { screenExit(tabRoutes) },
+            popEnterTransition = { screenPopEnter(tabRoutes) },
+            popExitTransition = { screenPopExit(tabRoutes) },
         ) {
             builder(navController)
         }
@@ -134,7 +143,6 @@ private fun FloatingTabBar(
     centerAction: CenterAction?,
     onCenterClick: () -> Unit,
 ) {
-    val navy = MaterialTheme.colorScheme.primary
     Box(
         Modifier
             .fillMaxWidth()
@@ -147,7 +155,7 @@ private fun FloatingTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(68.dp)
-                .shadow(20.dp, CircleShape, ambientColor = navy.copy(alpha = 0.18f), spotColor = navy.copy(alpha = 0.18f))
+                .softShadow(CircleShape, elevation = 20.dp)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
                 .padding(horizontal = 8.dp),
         ) {
@@ -169,7 +177,7 @@ private fun TabButton(tab: TopLevelTab, selected: Boolean, count: Int, onClick: 
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(if (selected) colors.primaryContainer else colors.surfaceContainerLowest)
+            .background(if (selected) colors.secondaryContainer else colors.surfaceContainerLowest)
             .selectable(selected = selected, onClick = onClick, role = Role.Tab)
             .semantics { contentDescription = tab.label },
     ) {
@@ -195,12 +203,14 @@ private fun CenterButton(label: String, icon: ImageVector?, onClick: () -> Unit)
             .clip(CircleShape)
             // Marine de la marque dans les deux thèmes (le « primary » du thème
             // sombre est un bleu clair : logo blanc illisible dessus).
-            .background(isimm.ing1x.projetsem.core.ui.components.BrandNavy)
+            .background(MaterialTheme.extraColors.brand)
+            // Filet champagne : le bouton central est le « bijou » de la barre.
+            .border(2.dp, MaterialTheme.extraColors.brandGold.copy(alpha = 0.7f), CircleShape)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.extraColors.onBrand, modifier = Modifier.size(28.dp))
         } else {
             Image(painterResource(R.drawable.optitry_glyph), contentDescription = null, modifier = Modifier.size(30.dp))
         }

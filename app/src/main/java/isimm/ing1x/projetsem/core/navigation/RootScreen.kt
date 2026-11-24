@@ -97,7 +97,14 @@ fun RootScreen() {
 @Composable
 private fun AuthNavHost() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = LoginRoute) {
+    NavHost(
+        navController = navController,
+        startDestination = LoginRoute,
+        enterTransition = { screenEnter() },
+        exitTransition = { screenExit() },
+        popEnterTransition = { screenPopEnter() },
+        popExitTransition = { screenPopExit() },
+    ) {
         composable<LoginRoute> {
             LoginScreen(
                 onNavigateToRegister = { navController.navigate(RegisterRoute) },

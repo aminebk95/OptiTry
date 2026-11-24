@@ -1,6 +1,7 @@
 package isimm.ing1x.projetsem.core.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import isimm.ing1x.projetsem.core.ui.theme.spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,11 +49,16 @@ fun PageHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+            .padding(
+                start = MaterialTheme.spacing.md,
+                end = MaterialTheme.spacing.md,
+                top = MaterialTheme.spacing.sm,
+                bottom = MaterialTheme.spacing.xs,
+            ),
     ) {
         if (onBack != null) {
             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(MaterialTheme.spacing.sm))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -71,7 +79,9 @@ fun RoundIconButton(icon: ImageVector, label: String, onClick: () -> Unit, modif
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        modifier = modifier.size(48.dp),
+        modifier = modifier
+            .size(MaterialTheme.spacing.touch)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
     ) {
         Icon(icon, contentDescription = label)
     }
@@ -92,11 +102,11 @@ fun <T> PillFilters(
     count: ((T) -> Int)? = null,
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = MaterialTheme.spacing.md),
     ) {
         options.forEach { option ->
             val isSelected = option == selected
@@ -104,9 +114,11 @@ fun <T> PillFilters(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .height(40.dp)
                     .clip(CircleShape)
                     .background(if (isSelected) colors.primary else colors.surfaceContainerLowest)
+                    .border(1.dp, if (isSelected) colors.primary else colors.outlineVariant, CircleShape)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option) })
                     .padding(horizontal = 16.dp),
             ) {
@@ -150,9 +162,11 @@ fun SelectablePill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .height(40.dp)
             .clip(CircleShape)
             .background(if (selected) colors.primary else colors.surfaceContainerLowest)
+            .border(1.dp, if (selected) colors.primary else colors.outlineVariant, CircleShape)
             .selectable(selected = selected, role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = 16.dp),
     ) {

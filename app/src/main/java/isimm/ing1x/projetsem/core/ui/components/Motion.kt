@@ -1,5 +1,9 @@
 package isimm.ing1x.projetsem.core.ui.components
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -106,3 +110,65 @@ fun Modifier.bounceWhenActivated(active: Boolean): Modifier = composed {
         scaleY = scale.value
     }
 }
+
+// ── Retour tactile et entrées en liste (refonte « OptiTry Maison ») ─────────
+
+private val PressSpring = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)
+
+/**
+ * L'élément se tasse légèrement (×0,96) pendant l'appui puis rebondit.
+ * [interactionSource] = celui passé au Card / Button / clickable.
+ */
+fun Modifier.pressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float = 0.96f,
+): Modifier = composed {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = PressSpring,
+        label = "pressScale",
+    )
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * Mémoire des éléments déjà apparus dans une liste « lazy » : chaque carte
+ * ne joue son entrée qu'une fois, même si elle sort puis revient à l'écran.
+ */
+class EntranceTracker internal constructor() {
+    internal val seen = HashSet<Any>()
+}
+
+@Composable
+fun rememberEntranceTracker(): EntranceTracker = remember { EntranceTracker() }
+
+/**
+ * Entrée en cascade d'une carte de liste : fondu + montée de 24 dp + léger
+ * zoom, décalée selon [index] (plafonnée pour ne pas faire attendre).
+ */
+fun Modifier.listEntrance(tracker: EntranceTracker, key: Any, index: Int): Modifier = composed {
+    val firstTime = remember(key) { tracker.seen.add(key) }
+    if (!firstTime) return@composed Modifier
+    val progress = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) {
+        delay(40L * index.coerceAtMost(8))
+        progress.animateTo(1f, tween(450, easing = EmphasizedDecelerate))
+    }
+    graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * 24.dp.toPx()
+        val s = 0.96f + 0.04f * p
+        scaleX = s
+        scaleY = s
+    }
+}
+
+/** Courbes Material 3 « emphasized » (entrée / sortie d'écran). */
+val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)

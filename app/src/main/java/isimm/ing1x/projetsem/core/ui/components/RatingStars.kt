@@ -12,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,7 +22,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-val StarColor = Color(0xFFF2B01E)
+/** Doré des étoiles (lu dans le thème, contraste ≥ 3:1 sur les cartes). */
+val StarColor: Color
+    @Composable @ReadOnlyComposable
+    get() = MaterialTheme.extraColors.star
 
 /** Note de 0 à 5 en étoiles (demi-étoiles comprises), lisible par TalkBack. */
 @Composable

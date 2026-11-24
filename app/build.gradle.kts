@@ -198,6 +198,8 @@ dependencies {
     // Forme du visage : inférence TFLite (LiteRT), détection de visage, caméra
     implementation(libs.litert)
     implementation(libs.mlkit.face.detection)
+    // Scanner de lunettes (ajout d'une monture) : détourage du sujet
+    implementation(libs.mlkit.subject.segmentation)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)

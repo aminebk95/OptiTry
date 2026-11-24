@@ -36,6 +36,10 @@ private data class FrameUploadRequest(
     val thumbnailBase64: String? = null,
 )
 
+/** Génération automatique interrompue (cf. emitAutoFailed). */
+@Serializable
+private data class AutoFailure(val reason: String = "")
+
 /** Réponse renvoyée à la page (window.onFrameUploaded). */
 @Serializable
 private data class FrameUploadResponse(
@@ -53,6 +57,10 @@ data class FrameScanUiState(
     val isUploading: Boolean = false,
     /** Modèle enregistré : l'écran propose de revenir à l'article. */
     val isDone: Boolean = false,
+    /** Génération automatique (photo du scanner) en cours : voile d'attente. */
+    val isAutoRunning: Boolean = false,
+    /** Génération automatique interrompue : raison affichée, la page reste en manuel. */
+    val autoFailure: String? = null,
 )
 
 /**
@@ -62,12 +70,13 @@ data class FrameScanUiState(
  */
 class FrameScanViewModel(
     private val frameId: String,
+    private val autoPhotoUrl: String?,
     private val frameRepository: FrameRepository,
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val _uiState = MutableStateFlow(FrameScanUiState())
+    private val _uiState = MutableStateFlow(FrameScanUiState(isAutoRunning = autoPhotoUrl != null))
     val uiState: StateFlow<FrameScanUiState> = _uiState.asStateFlow()
 
     /** Scripts à exécuter dans la WebView (réponses Kotlin -> JavaScript). */
@@ -95,6 +104,10 @@ class FrameScanViewModel(
     fun onWebMessage(event: String, payloadJson: String) {
         when (event) {
             "onFrameUpload" -> upload(payloadJson)
+            "onAutoFailed" -> {
+                val reason = runCatching { json.decodeFromString<AutoFailure>(payloadJson).reason }.getOrDefault("")
+                _uiState.update { it.copy(isAutoRunning = false, autoFailure = reason.ifBlank { "raison inconnue." }) }
+            }
             "onError" -> Log.w(TAG, "add-frame : $payloadJson")
             else -> Unit // onFrameCreated (essai local), etc. : rien à faire côté app
         }
@@ -117,7 +130,7 @@ class FrameScanViewModel(
                 _uiState.update { it.copy(isUploading = false, frame = updated, isDone = true) }
                 respond(FrameUploadResponse(request.requestId, ok = true))
             }.onFailure { e ->
-                _uiState.update { it.copy(isUploading = false) }
+                _uiState.update { it.copy(isUploading = false, isAutoRunning = false) }
                 respond(FrameUploadResponse(request.requestId, ok = false, error = AppError.message(e)))
             }
         }
@@ -129,6 +142,11 @@ class FrameScanViewModel(
 
     fun dismissDone() = _uiState.update { it.copy(isDone = false) }
 
+    /** Ouvert depuis le scanner de lunettes (génération sans clic). */
+    val isAutoMode: Boolean get() = autoPhotoUrl != null
+
+    fun dismissAutoFailure() = _uiState.update { it.copy(autoFailure = null) }
+
     private fun pageUrlFor(frame: Frame): String {
         val marking = if (frame.lensWidthMm != null && frame.bridgeWidthMm != null && frame.templeLengthMm != null) {
             "${frame.lensWidthMm}-${frame.bridgeWidthMm}-${frame.templeLengthMm}"
@@ -136,7 +154,13 @@ class FrameScanViewModel(
             null
         }
         val metal = Regex("m[ée]tal|titane|acier", RegexOption.IGNORE_CASE).containsMatchIn(frame.material)
-        return TryonPages.addFrame(label = frame.displayName, marking = marking, metal = metal)
+        return TryonPages.addFrame(
+            label = frame.displayName,
+            marking = marking,
+            metal = metal,
+            photoUrl = autoPhotoUrl,
+            auto = autoPhotoUrl != null,
+        )
     }
 
     companion object {
@@ -145,7 +169,7 @@ class FrameScanViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val route = createSavedStateHandle().toRoute<FrameScanRoute>()
-                FrameScanViewModel(route.frameId, appContainer().frameRepository)
+                FrameScanViewModel(route.frameId, route.autoPhotoUrl, appContainer().frameRepository)
             }
         }
     }

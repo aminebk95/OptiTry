@@ -1,8 +1,5 @@
 package isimm.ing1x.projetsem.feature.frames.ui.edit
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,12 +29,14 @@ import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,12 +62,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
 import isimm.ing1x.projetsem.core.ui.components.DropdownField
 import isimm.ing1x.projetsem.core.ui.components.EmptyView
 import isimm.ing1x.projetsem.core.ui.components.ErrorView
@@ -76,18 +80,23 @@ import isimm.ing1x.projetsem.core.ui.components.LoadingButton
 import isimm.ing1x.projetsem.core.ui.components.LoadingView
 import isimm.ing1x.projetsem.feature.frames.domain.FrameValidator
 import isimm.ing1x.projetsem.feature.frames.domain.model.FrameGender
+import isimm.ing1x.projetsem.feature.frames.domain.model.FramePhoto
 import isimm.ing1x.projetsem.feature.frames.domain.model.FrameShape
 import isimm.ing1x.projetsem.feature.frames.domain.model.ModelLibrary
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameShapeIllustration
 import isimm.ing1x.projetsem.feature.frames.ui.components.FrameThumbnail
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FrameEditScreen(
     onBack: () -> Unit,
-    onScan: (frameId: String) -> Unit,
+    onScan: (frameId: String, autoPhotoUrl: String?) -> Unit,
+    onScanGlasses: () -> Unit,
     modelUpdated: Boolean,
     onModelUpdateHandled: () -> Unit,
+    scannedPhotoPath: String?,
+    onScannedPhotoHandled: () -> Unit,
     viewModel: FrameEditViewModel = viewModel(factory = FrameEditViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +110,22 @@ fun FrameEditScreen(
         }
     }
 
+    // Retour du scanner de lunettes : PNG détouré à publier comme photo.
+    LaunchedEffect(scannedPhotoPath) {
+        if (scannedPhotoPath != null) {
+            viewModel.onScannedPhoto(scannedPhotoPath)
+            onScannedPhotoHandled()
+        }
+    }
+
+    // Photo scannée publiée : génération automatique du modèle 3D d'essayage.
+    LaunchedEffect(state.autoModelRequest) {
+        state.autoModelRequest?.let {
+            viewModel.autoModelHandled()
+            onScan(it.frameId, it.photoUrl)
+        }
+    }
+
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -108,10 +133,6 @@ fun FrameEditScreen(
         }
     }
     LaunchedEffect(state.isClosed) { if (state.isClosed) onBack() }
-
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(viewModel::onPhotoPicked)
-    }
 
     Scaffold(
         topBar = {
@@ -150,15 +171,16 @@ fun FrameEditScreen(
             ) {
                 PhotosSection(
                     state = state,
-                    onAdd = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onScan = onScanGlasses,
                     onDelete = viewModel::deletePhoto,
+                    onDiscardPending = viewModel::discardPendingPhoto,
                 )
                 InfoSection(state, viewModel)
                 MeasuresSection(state, viewModel)
                 ModelSection(
                     state,
                     onChooseLibrary = { viewModel.showLibraryDialog(true) },
-                    onScan = { state.frame?.let { onScan(it.id) } },
+                    onScan = { state.frame?.let { onScan(it.id, null) } },
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -241,15 +263,43 @@ private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Un
 @Composable
 private fun PhotosSection(
     state: FrameEditUiState,
-    onAdd: () -> Unit,
-    onDelete: (isimm.ing1x.projetsem.feature.frames.domain.model.FramePhoto) -> Unit,
+    onScan: () -> Unit,
+    onDelete: (FramePhoto) -> Unit,
+    onDiscardPending: () -> Unit,
 ) {
     SectionCard("Photos") {
         val frame = state.frame
+        FilledTonalButton(onClick = onScan, enabled = !state.isBusy, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.DocumentScanner, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Scanner la lunette")
+        }
+        Spacer(Modifier.height(4.dp))
+        HintText("Photo détourée automatiquement : la monture sur fond transparent.")
+        Spacer(Modifier.height(12.dp))
+
         if (frame == null) {
-            HintText("Créez l'article pour pouvoir ajouter ses photos.")
+            // Article pas encore créé : la photo scannée attend la création.
+            val pending = state.pendingPhotoPath
+            if (pending == null) {
+                HintText("La photo sera publiée à la création de l'article.")
+            } else {
+                Box {
+                    ScannedPhotoPreview(pending, Modifier.size(110.dp))
+                    PhotoCornerButton(
+                        label = "Retirer la photo",
+                        enabled = !state.isBusy,
+                        onClick = onDiscardPending,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    )
+                    PhotoBadge("Vignette", Modifier.align(Alignment.BottomStart))
+                }
+                Spacer(Modifier.height(8.dp))
+                HintText("Publiée quand vous appuierez sur « Créer l'article ».")
+            }
             return@SectionCard
         }
+
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(frame.photos, key = { it.id }) { photo ->
                 Box {
@@ -262,27 +312,15 @@ private fun PhotosSection(
                     if (state.deletingPhotoId == photo.id) {
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
                     } else {
-                        Surface(
-                            color = Color.Black.copy(alpha = 0.55f),
-                            contentColor = Color.White,
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(28.dp)
-                                .clickable(enabled = !state.isBusy) { onDelete(photo) },
-                        ) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Supprimer la photo", modifier = Modifier.padding(4.dp))
-                        }
+                        PhotoCornerButton(
+                            label = "Supprimer la photo",
+                            enabled = !state.isBusy,
+                            onClick = { onDelete(photo) },
+                            modifier = Modifier.align(Alignment.TopEnd),
+                        )
                     }
                     if (photo.position == frame.photos.first().position) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(4.dp),
-                        ) {
-                            Text("Vignette", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                        }
+                        PhotoBadge("Vignette", Modifier.align(Alignment.BottomStart))
                     }
                 }
             }
@@ -293,14 +331,14 @@ private fun PhotosSection(
                         .size(110.dp)
                         .clip(MaterialTheme.shapes.small)
                         .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
-                        .clickable(enabled = !state.isBusy, onClick = onAdd),
+                        .clickable(enabled = !state.isBusy, onClick = onScan),
                 ) {
                     if (state.isUploadingPhoto) {
                         CircularProgressIndicator()
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Outlined.AddAPhoto, contentDescription = null)
-                            Text("Ajouter", style = MaterialTheme.typography.labelMedium)
+                            Text("Scanner", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -310,6 +348,65 @@ private fun PhotosSection(
             Spacer(Modifier.height(8.dp))
             HintText("La première photo sert de vignette dans le catalogue.")
         }
+    }
+}
+
+/** PNG détouré pas encore publié, sur damier pour voir la transparence. */
+@Composable
+private fun ScannedPhotoPreview(path: String, modifier: Modifier = Modifier) {
+    val checker = MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                val cell = 8.dp.toPx()
+                var y = 0f
+                var row = 0
+                while (y < size.height) {
+                    var x = if (row % 2 == 0) 0f else cell
+                    while (x < size.width) {
+                        drawRect(checker, Offset(x, y), Size(cell, cell))
+                        x += 2 * cell
+                    }
+                    y += cell
+                    row++
+                }
+            }
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
+    ) {
+        AsyncImage(
+            model = File(path),
+            contentDescription = "Photo scannée de la lunette",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(6.dp),
+        )
+    }
+}
+
+@Composable
+private fun PhotoCornerButton(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        color = Color.Black.copy(alpha = 0.55f),
+        contentColor = Color.White,
+        shape = CircleShape,
+        modifier = modifier
+            .padding(4.dp)
+            .size(28.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Icon(Icons.Outlined.Close, contentDescription = label, modifier = Modifier.padding(4.dp))
+    }
+}
+
+@Composable
+private fun PhotoBadge(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.primary,
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier.padding(4.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
 

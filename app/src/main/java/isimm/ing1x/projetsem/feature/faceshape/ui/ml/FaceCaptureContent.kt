@@ -70,7 +70,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import isimm.ing1x.projetsem.core.ui.components.BrandNavy
 import isimm.ing1x.projetsem.core.ui.components.CameraPermissionState
 import isimm.ing1x.projetsem.core.ui.components.CameraPermissionView
-import isimm.ing1x.projetsem.feature.faceshape.data.ml.FacePhotos
+import isimm.ing1x.projetsem.core.util.UprightPhotos
 import isimm.ing1x.projetsem.feature.faceshape.data.ml.LiveFaceChecker
 import isimm.ing1x.projetsem.feature.faceshape.domain.FaceIssue
 import kotlinx.coroutines.launch
@@ -104,7 +104,7 @@ fun FaceCaptureContent(
     }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            runCatching { FacePhotos.fromGallery(context, uri) }
+            runCatching { UprightPhotos.fromGallery(context, uri) }
                 .onSuccess(onPhoto)
                 .onFailure { onPhotoError("Image illisible. Choisissez une autre photo.") }
         }
@@ -167,7 +167,7 @@ fun FaceCaptureContent(
                             object : ImageCapture.OnImageCapturedCallback() {
                                 override fun onCaptureSuccess(image: ImageProxy) {
                                     scope.launch {
-                                        runCatching { FacePhotos.fromCapture(image) }
+                                        runCatching { UprightPhotos.fromCapture(image) }
                                             .onSuccess(onPhoto)
                                             .onFailure { onPhotoError("Photo inutilisable. Réessayez.") }
                                     }

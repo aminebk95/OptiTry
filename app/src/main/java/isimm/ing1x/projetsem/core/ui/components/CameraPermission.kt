@@ -64,12 +64,20 @@ fun rememberCameraPermission(): CameraPermissionState {
     )
 }
 
-/** Écran affiché tant que la caméra n'est pas autorisée ; [reason] explique pourquoi. */
+/**
+ * Écran affiché tant que la caméra n'est pas autorisée ; [reason] explique
+ * pourquoi, [privacyNote] ce que deviennent les images.
+ */
 @Composable
-fun CameraPermissionView(state: CameraPermissionState, reason: String, modifier: Modifier = Modifier) {
+fun CameraPermissionView(
+    state: CameraPermissionState,
+    reason: String,
+    modifier: Modifier = Modifier,
+    privacyNote: String = "Les images restent sur votre téléphone : rien n'est envoyé.",
+) {
     EmptyView(
         title = "Caméra nécessaire",
-        message = "$reason Les images restent sur votre téléphone : rien n'est envoyé." +
+        message = "$reason $privacyNote" +
             if (state.permanentlyDenied) "\n\nAutorisez la caméra dans les paramètres de l'application." else "",
         icon = Icons.Outlined.NoPhotography,
         actionLabel = if (state.permanentlyDenied) "Ouvrir les paramètres" else "Autoriser la caméra",

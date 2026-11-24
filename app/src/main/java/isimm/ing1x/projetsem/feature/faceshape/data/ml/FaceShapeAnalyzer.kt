@@ -35,7 +35,7 @@ sealed interface FaceShapeOutcome {
  * par photo.
  *
  * La photo reçue doit déjà être « droite » (rotation caméra / EXIF
- * appliquée) : cf. FacePhotos.
+ * appliquée) : cf. UprightPhotos.
  */
 class FaceShapeAnalyzer(private val classifier: FaceShapeClassifier) {
 

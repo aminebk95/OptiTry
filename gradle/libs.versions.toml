@@ -17,6 +17,7 @@ coil = "3.3.0"
 webkit = "1.14.0"
 litert = "1.4.0"
 mlkitFaceDetection = "16.1.7"
+mlkitSubjectSegmentation = "16.0.0-beta1"
 camerax = "1.4.2"
 exifinterface = "1.4.1"
 junit = "4.13.2"
@@ -66,6 +67,9 @@ androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "w
 # visage (ML Kit, modèle intégré), caméra (CameraX), orientation EXIF
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 mlkit-face-detection = { group = "com.google.mlkit", name = "face-detection", version.ref = "mlkitFaceDetection" }
+# Scanner de lunettes : détourage du sujet (ML Kit via Google Play services,
+# calcul sur l'appareil, modèle téléchargé une fois par Play services)
+mlkit-subject-segmentation = { group = "com.google.android.gms", name = "play-services-mlkit-subject-segmentation", version.ref = "mlkitSubjectSegmentation" }
 androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }

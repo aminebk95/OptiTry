@@ -26,6 +26,7 @@ import isimm.ing1x.projetsem.feature.auth.domain.model.Profile
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import isimm.ing1x.projetsem.feature.frames.ui.edit.FrameEditScreen
+import isimm.ing1x.projetsem.feature.frames.ui.glassesscan.GlassesScanScreen
 import isimm.ing1x.projetsem.feature.frames.ui.scan.FrameScanScreen
 import isimm.ing1x.projetsem.feature.frames.ui.list.ShopFramesScreen
 import isimm.ing1x.projetsem.feature.shop.ui.ShopEditScreen
@@ -224,11 +225,27 @@ fun OpticienShell(profile: Profile, hasShop: Boolean, onShopCreated: () -> Unit,
             val modelUpdated by entry.savedStateHandle
                 .getStateFlow(RESULT_MODEL_UPDATED, false)
                 .collectAsStateWithLifecycle()
+            // Résultat du scanner de lunettes (cf. GlassesScanRoute).
+            val scannedPhoto by entry.savedStateHandle
+                .getStateFlow<String?>(RESULT_SCANNED_PHOTO, null)
+                .collectAsStateWithLifecycle()
             FrameEditScreen(
                 onBack = { navController.popBackStack() },
-                onScan = { id -> navController.navigate(FrameScanRoute(id)) },
+                onScan = { id, photoUrl -> navController.navigate(FrameScanRoute(id, photoUrl)) { launchSingleTop = true } },
+                onScanGlasses = { navController.navigate(GlassesScanRoute) { launchSingleTop = true } },
                 modelUpdated = modelUpdated,
                 onModelUpdateHandled = { entry.savedStateHandle[RESULT_MODEL_UPDATED] = false },
+                scannedPhotoPath = scannedPhoto,
+                onScannedPhotoHandled = { entry.savedStateHandle[RESULT_SCANNED_PHOTO] = null },
+            )
+        }
+        composable<GlassesScanRoute> {
+            GlassesScanScreen(
+                onBack = { navController.popBackStack() },
+                onScanned = { path ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(RESULT_SCANNED_PHOTO, path)
+                    navController.popBackStack()
+                },
             )
         }
         composable<FrameScanRoute> {

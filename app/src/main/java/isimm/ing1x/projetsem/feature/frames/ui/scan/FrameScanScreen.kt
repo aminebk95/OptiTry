@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -87,15 +89,32 @@ fun FrameScanScreen(
                     onWebViewCreated = { webView = it },
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (state.isUploading) {
+                if (state.isUploading || state.isAutoRunning) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = if (state.isAutoRunning) 0.7f else 0.45f))
+                            // Mode automatique : la page travaille seule, pas de touche.
+                            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
                             CircularProgressIndicator(color = Color.White)
                             Spacer(Modifier.height(12.dp))
-                            Text("Envoi du modèle 3D…", color = Color.White)
+                            Text(
+                                if (state.isUploading) "Envoi du modèle 3D…" else "Création du modèle 3D pour l'essayage virtuel…",
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (state.isAutoRunning && !state.isUploading) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "À partir de la photo scannée et des mesures de l'article.",
+                                    color = Color.White.copy(alpha = 0.75f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }
@@ -103,7 +122,27 @@ fun FrameScanScreen(
         }
     }
 
-    if (state.isDone) {
+    // Mode automatique réussi : retour direct à l'article, sans dialogue.
+    val autoMode = viewModel.isAutoMode
+    LaunchedEffect(state.isDone) { if (state.isDone && autoMode) onModelSaved() }
+
+    state.autoFailure?.let { reason ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissAutoFailure,
+            title = { Text("Modèle 3D à finaliser") },
+            text = {
+                Text(
+                    "La création automatique s'est arrêtée : $reason\n\n" +
+                        "Ajustez le détourage sur cette page (seuil, mesures) puis validez, " +
+                        "ou revenez à l'article et choisissez un modèle de la bibliothèque."
+                )
+            },
+            confirmButton = { TextButton(onClick = viewModel::dismissAutoFailure) { Text("Ajuster") } },
+            dismissButton = { TextButton(onClick = onBack) { Text("Retour à l'article") } },
+        )
+    }
+
+    if (state.isDone && !autoMode) {
         AlertDialog(
             onDismissRequest = viewModel::dismissDone,
             title = { Text("Modèle 3D enregistré") },

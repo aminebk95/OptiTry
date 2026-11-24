@@ -27,6 +27,9 @@ interface FrameRepository {
     /** Ajoute une photo (JPEG) ; la 1re photo devient la vignette. */
     suspend fun addPhoto(frame: Frame, jpeg: ByteArray): FramePhoto
 
+    /** Ajoute une photo détourée (PNG transparent, scanner de lunettes). */
+    suspend fun addPngPhoto(frame: Frame, png: ByteArray): FramePhoto
+
     suspend fun deletePhoto(frame: Frame, photo: FramePhoto)
 
     /** Associe un modèle de la bibliothèque (null pour retirer le modèle 3D). */

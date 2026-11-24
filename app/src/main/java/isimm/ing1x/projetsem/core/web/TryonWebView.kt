@@ -41,11 +41,18 @@ import isimm.ing1x.projetsem.BuildConfig
 object TryonPages {
     private const val BASE = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/tryon/"
 
-    fun addFrame(label: String?, marking: String?, metal: Boolean): String {
+    /**
+     * Page add-frame. [photoUrl] : photo chargée d'office (photo détourée du
+     * scanner de lunettes) ; avec [auto], le modèle 3D est généré et envoyé
+     * sans clic.
+     */
+    fun addFrame(label: String?, marking: String?, metal: Boolean, photoUrl: String? = null, auto: Boolean = false): String {
         val params = buildList {
             label?.let { add("label=${Uri.encode(it)}") }
             marking?.let { add("marking=${Uri.encode(it)}") }
             if (metal) add("type=metal")
+            photoUrl?.let { add("photo=${Uri.encode(it)}") }
+            if (photoUrl != null && auto) add("auto=1")
         }
         return BASE + "add-frame.html" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
     }

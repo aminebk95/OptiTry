@@ -33,6 +33,7 @@ import isimm.ing1x.projetsem.feature.faceshape.data.ml.FaceShapeClassifier
 import isimm.ing1x.projetsem.feature.faceshape.domain.FaceShapeRecommender
 import isimm.ing1x.projetsem.feature.faceshape.domain.model.FaceShapeRules
 import isimm.ing1x.projetsem.feature.frames.data.SupabaseFrameRepository
+import isimm.ing1x.projetsem.feature.frames.data.ml.GlassesScanner
 import isimm.ing1x.projetsem.feature.frames.domain.FrameRepository
 import isimm.ing1x.projetsem.feature.shop.data.SupabaseShopRepository
 import isimm.ing1x.projetsem.feature.shop.domain.ShopRepository
@@ -100,6 +101,9 @@ class AppContainer(context: Context) {
     }
 
     val imageCompressor: ImageCompressor by lazy { ImageCompressor(appContext) }
+
+    /** Scanner de lunettes (détourage ML Kit sur l'appareil + export PNG). */
+    val glassesScanner: GlassesScanner by lazy { GlassesScanner(appContext) }
 
     val gallerySaver: GallerySaver by lazy { GallerySaver(appContext) }
 }

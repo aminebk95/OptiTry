@@ -14,7 +14,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { emitError, emitFrameCreated } from "../bridge";
+import { emitAutoFailed, emitError, emitFrameCreated } from "../bridge";
 import { saveCustomFrame } from "../custom-frames";
 import {
   analyzePhoto,
@@ -239,8 +239,9 @@ processBtn.addEventListener("click", () => void runCutout(true));
 // 2. Détourage
 // ---------------------------------------------------------------------------
 
-async function runCutout(resetThreshold: boolean): Promise<void> {
-  if (!state.photo) return;
+/** Vrai si le détourage a abouti (state.cutout rempli). */
+async function runCutout(resetThreshold: boolean): Promise<boolean> {
+  if (!state.photo) return false;
   processBtn.disabled = true;
   try {
     setStatus("Chargement d'OpenCV…");
@@ -257,9 +258,11 @@ async function runCutout(resetThreshold: boolean): Promise<void> {
     setStatus("");
     showSteps(2);
     stepCutout.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
   } catch (err) {
     setStatus(String(err instanceof Error ? err.message : err), true);
     emitError(`Ajout monture : ${err}`);
+    return false;
   } finally {
     processBtn.disabled = false;
   }
@@ -386,13 +389,14 @@ validateBtn.addEventListener("click", () => void validateCutout());
 // 3. Échelle -> 4. Modèle -> 5. Export
 // ---------------------------------------------------------------------------
 
-async function validateCutout(): Promise<void> {
+/** Vrai si le modèle et sa miniature ont été générés. */
+async function validateCutout(): Promise<boolean> {
   const cutout = state.cutout;
-  if (!cutout || (state.viewCheck && !state.viewCheck.frontal && !state.viewOverride)) return;
+  if (!cutout || (state.viewCheck && !state.viewCheck.frontal && !state.viewOverride)) return false;
   const m = measures();
   if (![m.lensWidthMm, m.bridgeWidthMm, m.templeLengthMm].every((v) => v > 0)) {
     setStatus("Mesures invalides.", true);
-    return;
+    return false;
   }
   validateBtn.disabled = true;
   try {
@@ -416,9 +420,11 @@ async function validateCutout(): Promise<void> {
     thumbImg.src = URL.createObjectURL(state.thumbnail);
     exportInfo.textContent = `Modèle : ${(state.glb.size / 1024).toFixed(0)} Ko (.glb, texture PNG incluse).`;
     stepScale.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
   } catch (err) {
     exportInfo.textContent = String(err instanceof Error ? err.message : err);
     emitError(`Ajout monture : ${err}`);
+    return false;
   } finally {
     validateBtn.disabled = false;
   }
@@ -618,18 +624,23 @@ if (UPLOAD_AVAILABLE) {
   uploadBtn.title = "Envoie le modèle 3D et sa miniature dans votre boutique";
   uploadBtn.classList.replace("ghost", "primary");
 }
-uploadBtn.addEventListener("click", async () => {
-  if (!state.glb || !state.thumbnail || !state.model) return;
+/** Envoie le modèle à l'application (liaison à l'article) ; vrai si accepté. */
+async function uploadToArticle(): Promise<boolean> {
+  if (!state.glb || !state.thumbnail || !state.model) return false;
   uploadBtn.disabled = true;
   exportInfo.textContent = "Envoi en cours…";
   try {
     await uploadFrame({ id: fileBase(), label: frameLabel(), glb: state.glb, thumbnail: state.thumbnail, meta: state.model.meta });
     exportInfo.textContent = "Modèle enregistré dans l'article.";
+    return true;
   } catch (err) {
     exportInfo.textContent = String(err instanceof Error ? err.message : err);
     uploadBtn.disabled = false;
+    return false;
   }
-});
+}
+
+uploadBtn.addEventListener("click", () => void uploadToArticle());
 
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -637,7 +648,10 @@ function nextFrame(): Promise<void> {
 
 // Pré-remplissage par l'URL : ?marking=52-18-140&type=metal&label=Marque%20Modèle
 // (l'application Android les fournit depuis l'article en cours de modification).
-// Dev : ?photo=/chemin/vers/photo.jpg|.png|.webp charge une photo de test.
+// ?photo=URL charge une photo (dev : photo de test ; application : photo
+// détourée du scanner de lunettes). Avec &auto=1, tout s'enchaîne sans clic :
+// détourage -> contrôle de la vue de face -> modèle -> envoi dans l'article.
+// En cas d'échec, la page reste en mode manuel et l'hôte est prévenu.
 const params = new URLSearchParams(location.search);
 const labelParam = params.get("label");
 if (labelParam) labelInput.value = labelParam;
@@ -655,6 +669,23 @@ if (photoUrl) {
       return res.blob();
     })
     .then((blob) => loadPhoto(blob, photoUrl.split("/").pop() ?? photoUrl))
-    .then(() => runCutout(true))
-    .catch((err) => setStatus(`Photo de test introuvable (${photoUrl}) : ${err}`, true));
+    .then(() => (params.get("auto") === "1" ? runAuto() : runCutout(true).then(() => undefined)))
+    .catch((err) => {
+      setStatus(`Photo introuvable (${photoUrl}) : ${errMsg(err)}`, true);
+      if (params.get("auto") === "1") emitAutoFailed(`photo introuvable : ${errMsg(err)}`);
+    });
+}
+
+/** Génération automatique du modèle 3D à partir de la photo fournie. */
+async function runAuto(): Promise<void> {
+  const fail = (reason: string) => {
+    setStatus(`Génération automatique interrompue : ${reason} Ajustez puis validez manuellement.`, true);
+    emitAutoFailed(reason);
+  };
+  if (!(await runCutout(true)) || !state.cutout) return fail("détourage impossible.");
+  if (state.viewCheck && !state.viewCheck.frontal) {
+    return fail("la monture ne semble pas photographiée de face, ou ses verres ne sont pas détectés.");
+  }
+  if (!(await validateCutout())) return fail("mesures manquantes ou modèle impossible à générer.");
+  if (!(await uploadToArticle())) return fail("envoi du modèle impossible.");
 }

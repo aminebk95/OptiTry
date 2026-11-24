@@ -88,6 +88,12 @@ export interface FrameUploadRequest {
 }
 export const emitFrameUpload = (request: FrameUploadRequest): void => emit("onFrameUpload", request);
 
+/**
+ * Mode automatique (photo du scanner de lunettes) : la génération n'a pas pu
+ * aller jusqu'au bout ; la page reste ouverte pour un réglage manuel.
+ */
+export const emitAutoFailed = (reason: string): void => emit("onAutoFailed", { reason });
+
 /** Branche les fonctions globales appelées par l'hôte sur le moteur try-on. */
 export function registerBridge(handlers: TryonEngineHandlers): void {
   window.loadFrame = (params) => void handlers.loadFrame(params);

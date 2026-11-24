@@ -164,6 +164,9 @@ class SupabaseFrameRepository(private val supabase: SupabaseClient) : FrameRepos
     override suspend fun addPhoto(frame: Frame, jpeg: ByteArray): FramePhoto =
         uploadPhoto(frame, jpeg, "jpg", ContentType.Image.JPEG)
 
+    override suspend fun addPngPhoto(frame: Frame, png: ByteArray): FramePhoto =
+        uploadPhoto(frame, png, "png", ContentType.Image.PNG)
+
     override suspend fun setScannedModel(frame: Frame, glb: ByteArray, thumbnailPng: ByteArray?): Frame {
         val modelsBucket = supabase.storage.from(StorageBuckets.FRAME_MODELS)
         val path = StorageBuckets.frameModelPath(frame.shopId, frame.id)

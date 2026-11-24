@@ -1,4 +1,4 @@
-package isimm.ing1x.projetsem.feature.faceshape.data.ml
+package isimm.ing1x.projetsem.core.util
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -11,18 +11,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Photos « droites » pour l'analyse : rotation de la caméra ou orientation
- * EXIF appliquée, taille raisonnable. Les images ne quittent jamais
- * l'appareil (pas d'écriture disque, pas d'envoi).
+ * Photos « droites » avant analyse sur l'appareil (forme du visage, scanner
+ * de lunettes) : rotation de la caméra ou orientation EXIF appliquée, plus
+ * grand côté réduit à [MAX_SIDE]. Rien n'est écrit sur le disque ici.
  */
-object FacePhotos {
-    /** Plus grand côté conservé : largement assez pour un visage recadré en 224 px. */
+object UprightPhotos {
+    /** Plus grand côté conservé : assez pour un visage recadré en 224 px ou une monture détourée. */
     private const val MAX_SIDE = 1600
 
     /**
-     * Photo de CameraX (caméra frontale). L'image capturée par ImageCapture
-     * n'est PAS miroir (contrairement à l'aperçu) : seule la rotation du
-     * capteur est à appliquer.
+     * Photo de CameraX (caméra avant ou arrière). L'image capturée par
+     * ImageCapture n'est PAS miroir (contrairement à l'aperçu frontal) : seule
+     * la rotation du capteur est à appliquer.
      */
     fun fromCapture(image: ImageProxy): Bitmap = image.use {
         val bitmap = it.toBitmap()

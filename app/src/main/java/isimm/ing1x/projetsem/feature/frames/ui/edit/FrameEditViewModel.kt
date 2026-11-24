@@ -1,6 +1,5 @@
 package isimm.ing1x.projetsem.feature.frames.ui.edit
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
@@ -11,7 +10,6 @@ import androidx.navigation.toRoute
 import isimm.ing1x.projetsem.core.di.appContainer
 import isimm.ing1x.projetsem.core.navigation.FrameEditRoute
 import isimm.ing1x.projetsem.core.util.AppError
-import isimm.ing1x.projetsem.core.util.ImageCompressor
 import isimm.ing1x.projetsem.core.util.runCatchingCancellable
 import isimm.ing1x.projetsem.feature.auth.domain.AuthRepository
 import isimm.ing1x.projetsem.feature.frames.domain.FrameRepository
@@ -22,11 +20,15 @@ import isimm.ing1x.projetsem.feature.frames.domain.model.FrameForm
 import isimm.ing1x.projetsem.feature.frames.domain.model.FrameFormErrors
 import isimm.ing1x.projetsem.feature.frames.domain.model.FramePhoto
 import isimm.ing1x.projetsem.feature.shop.domain.ShopRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 data class FrameEditUiState(
     val isLoading: Boolean = true,
@@ -40,6 +42,16 @@ data class FrameEditUiState(
     val errors: FrameFormErrors = FrameFormErrors(),
     val isSaving: Boolean = false,
     val isUploadingPhoto: Boolean = false,
+    /**
+     * Photo détourée par le scanner alors que l'article n'existe pas encore :
+     * affichée en aperçu, envoyée juste après sa création.
+     */
+    val pendingPhotoPath: String? = null,
+    /**
+     * Photo scannée publiée : l'écran ouvre la génération automatique du
+     * modèle 3D d'essayage à partir de cette photo (événement à consommer).
+     */
+    val autoModelRequest: AutoModelRequest? = null,
     val deletingPhotoId: String? = null,
     val isUpdatingModel: Boolean = false,
     val showLibraryDialog: Boolean = false,
@@ -54,13 +66,15 @@ data class FrameEditUiState(
     val isBusy: Boolean get() = isSaving || isUploadingPhoto || deletingPhotoId != null || isUpdatingModel
 }
 
+/** Génération automatique du modèle 3D d'essayage à partir d'une photo scannée. */
+data class AutoModelRequest(val frameId: String, val photoUrl: String)
+
 /** Création / modification d'un article, de ses photos et de son modèle 3D. */
 class FrameEditViewModel(
     private val initialFrameId: String?,
     private val authRepository: AuthRepository,
     private val shopRepository: ShopRepository,
     private val frameRepository: FrameRepository,
-    private val imageCompressor: ImageCompressor,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FrameEditUiState())
@@ -125,15 +139,31 @@ class FrameEditViewModel(
                     frameRepository.updateFrame(existing.id, input)
                 }
             }.onSuccess { saved ->
+                // Article tout juste créé avec une photo scannée en attente : envoi.
+                val pending = _uiState.value.pendingPhotoPath
+                var photoError: String? = null
+                val upload = if (state.isNew && pending != null) {
+                    runCatchingCancellable { uploadScannedPhoto(saved, pending) }
+                        .getOrElse { e ->
+                            photoError = AppError.message(e)
+                            null
+                        }
+                } else {
+                    null
+                }
+                val frame = upload?.frame ?: saved
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        frame = saved,
-                        form = FrameValidator.toForm(saved),
-                        message = if (state.isNew) {
-                            "Article créé. Ajoutez maintenant ses photos et son modèle 3D."
-                        } else {
-                            "Modifications enregistrées."
+                        frame = frame,
+                        form = FrameValidator.toForm(frame),
+                        pendingPhotoPath = null,
+                        autoModelRequest = upload?.let { u -> autoModelFor(u) },
+                        message = when {
+                            !state.isNew -> "Modifications enregistrées."
+                            photoError != null -> "Article créé, mais la photo n'a pas pu être envoyée : $photoError"
+                            upload != null -> "Article créé avec sa photo. " + autoModelMessage(upload)
+                            else -> "Article créé. Ajoutez maintenant ses photos et son modèle 3D."
                         },
                     )
                 }
@@ -143,19 +173,86 @@ class FrameEditViewModel(
         }
     }
 
-    fun onPhotoPicked(uri: Uri) {
-        val frame = _uiState.value.frame ?: return
+    /**
+     * PNG transparent produit par le scanner de lunettes ([path] dans le
+     * cache) : envoyé tout de suite si l'article existe, sinon gardé en
+     * aperçu jusqu'à sa création.
+     */
+    fun onScannedPhoto(path: String) {
+        val frame = _uiState.value.frame
+        if (frame == null) {
+            _uiState.value.pendingPhotoPath?.let { old -> if (old != path) File(old).delete() }
+            _uiState.update {
+                it.copy(pendingPhotoPath = path, message = "Photo prête : elle sera publiée à la création de l'article.")
+            }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingPhoto = true) }
-            runCatchingCancellable {
-                frameRepository.addPhoto(frame, imageCompressor.compressToJpeg(uri))
-                frameRepository.getFrame(frame.id)
-            }.onSuccess { updated ->
-                _uiState.update { it.copy(isUploadingPhoto = false, frame = updated) }
-            }.onFailure { e ->
-                _uiState.update { it.copy(isUploadingPhoto = false, message = AppError.message(e)) }
-            }
+            runCatchingCancellable { uploadScannedPhoto(frame, path) }
+                .onSuccess { upload ->
+                    _uiState.update {
+                        it.copy(
+                            isUploadingPhoto = false,
+                            frame = upload.frame,
+                            autoModelRequest = autoModelFor(upload),
+                            message = "Photo détourée ajoutée. " + autoModelMessage(upload),
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isUploadingPhoto = false, message = AppError.message(e)) }
+                }
         }
+    }
+
+    /** Retire la photo scannée en attente (article pas encore créé). */
+    fun discardPendingPhoto() {
+        _uiState.value.pendingPhotoPath?.let { File(it).delete() }
+        _uiState.update { it.copy(pendingPhotoPath = null) }
+    }
+
+    /** Photo scannée publiée : article à jour + URL publique de la photo. */
+    private class ScannedUpload(val frame: Frame, val photoUrl: String)
+
+    /** Envoie le PNG puis supprime le fichier temporaire, même en cas d'échec. */
+    private suspend fun uploadScannedPhoto(frame: Frame, path: String): ScannedUpload {
+        val file = File(path)
+        try {
+            val png = withContext(Dispatchers.IO) { file.readBytes() }
+            val photo = frameRepository.addPngPhoto(frame, png)
+            return ScannedUpload(frameRepository.getFrame(frame.id), photo.url)
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { file.delete() }
+        }
+    }
+
+    /**
+     * Le modèle 3D d'essayage est créé automatiquement depuis la photo
+     * scannée si l'article n'a pas encore de monture numérisée et si ses
+     * trois mesures sont connues (elles donnent l'échelle réelle). Un modèle
+     * de la bibliothèque est remplacé : la vraie monture est plus fidèle.
+     */
+    private fun autoModelFor(upload: ScannedUpload): AutoModelRequest? {
+        val f = upload.frame
+        val hasMeasures = f.lensWidthMm != null && f.bridgeWidthMm != null && f.templeLengthMm != null
+        return if (f.modelPath == null && hasMeasures) AutoModelRequest(f.id, upload.photoUrl) else null
+    }
+
+    private fun autoModelMessage(upload: ScannedUpload): String {
+        val f = upload.frame
+        return when {
+            f.modelPath != null -> "L'essayage garde la monture déjà numérisée."
+            autoModelFor(upload) != null -> "Création du modèle 3D d'essayage…"
+            else -> "Renseignez les 3 mesures (verre, pont, branche), enregistrez puis scannez à nouveau pour créer l'essayage."
+        }
+    }
+
+    fun autoModelHandled() = _uiState.update { it.copy(autoModelRequest = null) }
+
+    override fun onCleared() {
+        // Photo scannée jamais publiée (écran quitté sans créer l'article).
+        _uiState.value.pendingPhotoPath?.let { File(it).delete() }
     }
 
     fun deletePhoto(photo: FramePhoto) {
@@ -257,7 +354,7 @@ class FrameEditViewModel(
             initializer {
                 val route = createSavedStateHandle().toRoute<FrameEditRoute>()
                 val c = appContainer()
-                FrameEditViewModel(route.frameId, c.authRepository, c.shopRepository, c.frameRepository, c.imageCompressor)
+                FrameEditViewModel(route.frameId, c.authRepository, c.shopRepository, c.frameRepository)
             }
         }
     }

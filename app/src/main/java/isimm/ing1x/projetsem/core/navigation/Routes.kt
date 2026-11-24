@@ -42,11 +42,20 @@ import kotlinx.serialization.Serializable
 @Serializable object ShopProfileRoute
 /** Création (frameId null) ou modification d'un article. */
 @Serializable data class FrameEditRoute(val frameId: String? = null)
-/** Numérisation d'une vraie monture (page web add-frame). */
-@Serializable data class FrameScanRoute(val frameId: String)
+/**
+ * Numérisation d'une vraie monture (page web add-frame). [autoPhotoUrl] :
+ * photo du scanner de lunettes, modèle 3D généré automatiquement.
+ */
+@Serializable data class FrameScanRoute(val frameId: String, val autoPhotoUrl: String? = null)
 
 /** Clé de résultat : l'écran de numérisation a modifié le modèle 3D de l'article. */
 const val RESULT_MODEL_UPDATED = "model_updated"
+
+/** Scanner de lunettes « façon CamScanner » : photo -> détourage -> recadrage. */
+@Serializable object GlassesScanRoute
+
+/** Clé de résultat : chemin du PNG détouré produit par le scanner de lunettes. */
+const val RESULT_SCANNED_PHOTO = "scanned_photo"
 
 // --- Commun
 /** Détail d'une commande, vue client ou vue opticien ([asShop]). */

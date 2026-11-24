@@ -1,5 +1,20 @@
 package isimm.ing1x.projetsem.feature.faceshape.ui.ml
 
+import isimm.ing1x.projetsem.core.ui.theme.spacing
+import isimm.ing1x.projetsem.core.ui.components.popIn
+import isimm.ing1x.projetsem.core.ui.components.fadeInUp
+import isimm.ing1x.projetsem.core.ui.components.LoadingView
+import isimm.ing1x.projetsem.core.ui.components.FrameCardSkeleton
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import android.app.Activity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -100,9 +115,7 @@ fun FaceShapeScreen(
     ScreenStatusBarIcons(darkIcons = (showResult || loading) && !darkTheme)
 
     if (loading) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        LoadingView(Modifier.background(MaterialTheme.colorScheme.background), message = "Un instant…")
     } else if (showResult && analysis != null) {
         ResultContent(
             state = state,
@@ -194,7 +207,7 @@ private fun ResultContent(
             full { FrameShapesCard(analysis) }
             full {
                 SectionHeader(
-                    "Montures pour vous",
+                    "Ces montures vous vont bien",
                     subtitle = "Triées selon la forme de votre visage",
                     actionLabel = "Tout le catalogue",
                     onAction = onOpenRecommendedCatalog,
@@ -214,7 +227,10 @@ private fun ResultContent(
             }
             when {
                 state.framesLoading -> full {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
+                        FrameCardSkeleton(Modifier.weight(1f))
+                        FrameCardSkeleton(Modifier.weight(1f))
+                    }
                 }
                 state.framesError != null -> full {
                     Text(state.framesError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -271,7 +287,12 @@ private fun matchText(label: MatchLabel): String = when (label) {
 
 private fun percent(p: Double) = "${(p * 100).roundToInt()} %"
 
-/** Carte marine : la forme trouvée (ou « entre X et Y »), le résumé, la mention IA. */
+/**
+ * Carte résultat, le moment fort de l'analyse : silhouette de la forme dans un
+ * médaillon champagne, « Visage ovale » en grand, puis « ces montures vous
+ * vont bien » avec les formes conseillées en puces dorées.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SummaryCard(
     analysis: FaceShapeAnalysis,
@@ -279,30 +300,101 @@ private fun SummaryCard(
     confidenceOnly: Double?,
     onRestart: () -> Unit,
 ) {
+    val extra = MaterialTheme.extraColors
+    val spacing = MaterialTheme.spacing
     BrandCard {
-        Text(if (fromSavedProfile) "Votre forme de visage enregistrée" else "Forme du visage", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (fromSavedProfile) "VOTRE FORME DE VISAGE" else "RÉSULTAT DE L'ANALYSE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = extra.brandGold,
+                )
+                Spacer(Modifier.height(spacing.xxs))
+                Text(
+                    if (analysis.isMixed && analysis.secondaryShape != null) {
+                        "Visage ${analysis.mainShape.faceShape.adjective} / ${analysis.secondaryShape.faceShape.adjective}"
+                    } else {
+                        "Visage ${analysis.mainShape.faceShape.adjective}"
+                    },
+                    style = MaterialTheme.typography.displaySmall,
+                    color = extra.onBrand,
+                    modifier = Modifier.fadeInUp(150),
+                )
+            }
+            Spacer(Modifier.width(spacing.sm))
+            FaceShapeMedallion(analysis.mainShape, Modifier.popIn(250))
+        }
+        Spacer(Modifier.height(spacing.md))
         Text(
-            if (analysis.isMixed && analysis.secondaryShape != null) {
-                "${shapeName(analysis.mainShape)} / ${shapeName(analysis.secondaryShape)}"
-            } else {
-                shapeName(analysis.mainShape)
-            },
-            style = MaterialTheme.typography.headlineMedium,
-            color = Color.White,
+            "Ces montures vous vont bien :",
+            style = MaterialTheme.typography.titleMedium,
+            color = extra.onBrand,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(spacing.xs))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            analysis.recommendedShapes.forEachIndexed { i, shape ->
+                Text(
+                    shape.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = extra.brandGold,
+                    modifier = Modifier
+                        .fadeInUp(350 + i * 70)
+                        .border(1.dp, extra.brandGold.copy(alpha = 0.7f), CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(spacing.md))
         Text(
             // Sans les probabilités, la vraie confiance enregistrée (pas un 100 % reconstruit).
             confidenceOnly?.let { "Votre visage est de forme ${analysis.mainShape.adjective} (${percent(it)} de confiance)." }
                 ?: analysis.summary,
-            style = MaterialTheme.typography.bodyLarge,
-            color = Color.White,
+            style = MaterialTheme.typography.bodyMedium,
+            color = extra.onBrandMuted,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(spacing.sm))
         WhitePill(if (fromSavedProfile) "Mémorisée dans votre profil · estimation IA" else "Estimation indicative basée sur l'IA")
         Spacer(Modifier.height(20.dp))
         WhiteButton(if (fromSavedProfile) "Refaire l'analyse (nouveau selfie)" else "Refaire l'analyse", onClick = onRestart)
+    }
+}
+
+/** Silhouette stylisée de la forme du visage, tracée en champagne dans un médaillon. */
+@Composable
+private fun FaceShapeMedallion(shape: ModelFaceShape, modifier: Modifier = Modifier) {
+    val extra = MaterialTheme.extraColors
+    val gold = extra.brandGold
+    val glass = extra.brandGlass
+    Canvas(modifier.size(84.dp).semantics { contentDescription = "Silhouette : ${shapeName(shape)}" }) {
+        drawCircle(glass)
+        drawCircle(gold.copy(alpha = 0.35f), style = Stroke(1.dp.toPx()))
+        val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+        val w = size.width
+        val h = size.height
+        fun box(fw: Float, fh: Float) = Rect(Offset(w * (1 - fw) / 2, h * (1 - fh) / 2), Size(w * fw, h * fh))
+        when (shape) {
+            ModelFaceShape.OVAL -> drawOval(gold, box(0.46f, 0.64f).topLeft, box(0.46f, 0.64f).size, style = stroke)
+            ModelFaceShape.ROUND -> drawCircle(gold, radius = w * 0.27f, style = stroke)
+            ModelFaceShape.OBLONG -> box(0.4f, 0.68f).let {
+                drawRoundRect(gold, it.topLeft, it.size, CornerRadius(w * 0.18f), style = stroke)
+            }
+            ModelFaceShape.SQUARE -> box(0.52f, 0.58f).let {
+                drawRoundRect(gold, it.topLeft, it.size, CornerRadius(w * 0.1f), style = stroke)
+            }
+            ModelFaceShape.HEART -> {
+                // Front large, pommettes, menton fin.
+                val path = Path().apply {
+                    moveTo(w * 0.5f, h * 0.82f)
+                    cubicTo(w * 0.36f, h * 0.72f, w * 0.24f, h * 0.52f, w * 0.25f, h * 0.36f)
+                    cubicTo(w * 0.26f, h * 0.2f, w * 0.4f, h * 0.17f, w * 0.5f, h * 0.17f)
+                    cubicTo(w * 0.6f, h * 0.17f, w * 0.74f, h * 0.2f, w * 0.75f, h * 0.36f)
+                    cubicTo(w * 0.76f, h * 0.52f, w * 0.64f, h * 0.72f, w * 0.5f, h * 0.82f)
+                    close()
+                }
+                drawPath(path, gold, style = stroke)
+            }
+        }
     }
 }
 

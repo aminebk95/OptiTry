@@ -1,5 +1,6 @@
 package isimm.ing1x.projetsem.feature.faceshape.ui.ml
 
+import isimm.ing1x.projetsem.core.ui.theme.extraColors
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -111,7 +112,7 @@ fun FaceCaptureContent(
     }
     val openGallery = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.extraColors.media)) {
         if (camera.granted) {
             CameraPreview(imageCapture, onLiveIssue, Modifier.fillMaxSize())
             OvalGuide(ok = state.liveIssue == null, modifier = Modifier.fillMaxSize())
@@ -129,7 +130,7 @@ fun FaceCaptureContent(
         // Retour
         FilledIconButton(
             onClick = onBack,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = BrandNavy),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.extraColors.onMedia, contentColor = BrandNavy),
             modifier = Modifier.statusBarsPadding().padding(16.dp).size(48.dp),
         ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
 
@@ -230,10 +231,13 @@ private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     ) { Icon(icon, contentDescription = label) }
 }
 
-/** Déclencheur rond : plein marine quand un visage est bien cadré, grisé sinon. */
+/**
+ * Déclencheur rond : marine cerclé de champagne (lisible sur la vidéo) quand
+ * un visage est bien cadré, grisé sinon.
+ */
 @Composable
 private fun ShutterButton(enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
-    val ring = if (enabled) BrandNavy else MaterialTheme.colorScheme.outlineVariant
+    val ring = if (enabled) MaterialTheme.extraColors.brandGold else MaterialTheme.colorScheme.outlineVariant
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -245,22 +249,25 @@ private fun ShutterButton(enabled: Boolean, busy: Boolean, onClick: () -> Unit) 
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (enabled) "Prendre la photo" else "Prendre la photo (placez votre visage dans l'ovale)" },
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 3.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.extraColors.onBrand, strokeWidth = 3.dp)
     }
 }
 
 /** Voile sombre percé d'un ovale ; contour vert quand le cadrage est bon. */
 @Composable
 private fun OvalGuide(ok: Boolean, modifier: Modifier = Modifier) {
-    val okColor = Color(0xFF4ADE80)
+    val extra = MaterialTheme.extraColors
+    val okColor = extra.mediaOk
+    val idleColor = extra.onMedia
+    val veil = extra.mediaVeil
     Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val w = size.width * OVAL_WIDTH
         val h = w * OVAL_RATIO
         // Ovale centré dans la partie visible (au-dessus du panneau du bas).
         val topLeft = Offset((size.width - w) / 2, size.height * 0.36f - h / 2)
-        drawRect(Color.Black.copy(alpha = 0.55f))
+        drawRect(veil)
         drawOval(Color.Transparent, topLeft, Size(w, h), blendMode = BlendMode.Clear)
-        drawOval(if (ok) okColor else Color.White, topLeft, Size(w, h), style = Stroke(4.dp.toPx()))
+        drawOval(if (ok) okColor else idleColor, topLeft, Size(w, h), style = Stroke(4.dp.toPx()))
     }
 }
 

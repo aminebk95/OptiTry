@@ -154,7 +154,10 @@ fun ClientShell(profile: Profile, onSignOut: () -> Unit, onProfileChanged: () ->
                 )
             }
         }
-        composable<TryOnRoute> { TryOnScreen(onBack = { navController.popBackStack() }) }
+        composable<TryOnRoute> {
+            // « Changer » : retour au catalogue pour essayer une autre monture.
+            TryOnScreen(onBack = { navController.popBackStack() }, onChangeFrame = openCatalog)
+        }
         composable<FaceShapeRoute> {
             FaceShapeScreen(
                 onBack = { navController.popBackStack() },

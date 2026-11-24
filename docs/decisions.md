@@ -532,3 +532,10 @@ Remplace la palette et la typographie de D25 (les rôles de couleur restent les 
   première image (shimmer) avec la clé de la monture (`frameId` lu dans la route), la photo
   arrive ensuite. Sur l'accueil, une monture présente à la fois dans « Recommandé » et
   « Nouveautés » ne vole que depuis la première rangée.
+- **Essayage « miroir magique »** : vidéo plein écran, vignettage doux (dessin sans
+  pointerInput : les touchers passent à la page web), panneau de verre fumé **en haut**
+  (vignette, maison, modèle, prix, « Changer » -> catalogue). Pas en bas comme prévu :
+  la page web y garde ses commandes (couleurs, taille, bouton photo). Pas de swipe entre
+  montures (option A : le ViewModel ne connaît qu'une monture).
+- **Résultat de forme du visage** : « Visage ovale » en grand, silhouette de la forme tracée
+  en champagne, « Ces montures vous vont bien » + formes conseillées en puces dorées.

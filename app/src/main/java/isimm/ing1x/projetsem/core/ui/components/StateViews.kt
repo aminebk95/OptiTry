@@ -46,9 +46,12 @@ import isimm.ing1x.projetsem.core.ui.theme.spacing
 // Signature commune : le motif « lunettes » dans un médaillon champagne,
 // un titre en serif, un message court et bienveillant.
 
-/** Chargement : les deux verres se tracent en boucle. */
+/**
+ * Chargement : les deux verres se tracent en boucle.
+ * [onMedia] = posé sur un écran caméra (fond noir) : motif et texte clairs.
+ */
 @Composable
-fun LoadingView(modifier: Modifier = Modifier, message: String? = null) {
+fun LoadingView(modifier: Modifier = Modifier, message: String? = null, onMedia: Boolean = false) {
     val transition = rememberInfiniteTransition(label = "loading")
     val progress by transition.animateFloat(
         initialValue = 0.08f,
@@ -68,13 +71,19 @@ fun LoadingView(modifier: Modifier = Modifier, message: String? = null) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        GlassesMark(Modifier.size(width = 88.dp, height = 40.dp), progress = progress)
+        val extra = MaterialTheme.extraColors
+        GlassesMark(
+            Modifier.size(width = 88.dp, height = 40.dp),
+            color = if (onMedia) extra.brandGold else MaterialTheme.colorScheme.primary,
+            lensFill = if (onMedia) extra.mediaGlass else extra.accentContainer,
+            progress = progress,
+        )
         if (message != null) {
             Spacer(Modifier.height(MaterialTheme.spacing.md))
             Text(
                 message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (onMedia) extra.onMediaMuted else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }

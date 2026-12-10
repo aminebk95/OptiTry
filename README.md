@@ -28,7 +28,8 @@ vérifiés. Projet du module de développement mobile — 1re année du cycle in
   articles les plus vus / vendus, avis reçus.
 - Profil de la boutique (logo, horaires, coordonnées GPS).
 - Articles : création, photos, modèle 3D choisi dans une bibliothèque **ou numérisé à partir
-  d'une photo de la vraie monture** (détourage OpenCV, génération d'un `.glb`).
+  de la vraie monture** : scanner caméra (CameraX + détourage ML Kit Subject Segmentation),
+  recadrage à 8 poignées, puis génération automatique du modèle d'essayage `.glb`.
 - Commandes reçues : confirmation, préparation / expédition, livraison, annulation.
 
 **Administrateur** : via le tableau de bord Supabase (pas d'écran dans l'application).
@@ -46,7 +47,11 @@ projetsem/
 - **Android** : un package par fonctionnalité (`feature/catalog`, `cart`, `orders`,
   `reviews`, `faceshape`, `tryon`, `dashboard`…), chacun en couches `data` / `domain` /
   `ui` ; ViewModel + `StateFlow` ; injection de dépendances manuelle (`AppContainer`) ;
-  Navigation Compose (routes typées) ; Coil pour les images.
+  Navigation Compose (routes typées) ; Coil pour les images ; CameraX et ML Kit (détection
+  du visage, détourage des montures).
+- **Design « OptiTry Maison »** : thème Material 3 sur mesure (marine et champagne), polices
+  Fraunces (titres) et Inter (texte) embarquées, transitions partagées entre catalogue et
+  fiche article, squelettes de chargement ; toutes les couleurs passent par le thème.
 - **Module web** embarqué dans l'APK (copie automatique par Gradle) et servi par
   `WebViewAssetLoader` en HTTPS (exigé pour la caméra) ; pont JavaScript ↔ Kotlin
   (`OptiTryAndroid.postMessage` / `evaluateJavascript`).
@@ -117,7 +122,7 @@ Paiement par carte **simulé** (aucun débit) : `4242 4242 4242 4242` est accept
 
 | Commande | Contenu |
 |---|---|
-| `gradlew testDebugUnitTest` | 56 tests JUnit : calcul du panier, score de recommandation, transitions de statut (matrice SQL complète), validation (cartes, formulaires, avis), filtres… |
+| `gradlew testDebugUnitTest` | 82 tests JUnit : calcul du panier, score de recommandation, transitions de statut (matrice SQL complète), validation (cartes, formulaires, avis), filtres… |
 | `cd tryon && npm test` | 14 tests de l'analyse de la forme du visage (mesures, règles, analyseur) |
 | `supabase/tests.sql` | ~55 vérifications côté base : RLS par rôle, `place_order` atomique, avis réservés aux achats livrés, recommandations… |
 
